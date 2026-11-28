@@ -2,6 +2,40 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## 1.2.0
+
+This release introduces a redesigned Widget Library with live skin previews, a refreshed app icon and menu bar popover, reorganized Settings, New Skin, and Skin Packager windows, and a Developer mode toggle for streamlined skin menus.
+
+### Added
+
+- **Visual Widget Library.** Replaced the Manage window's outline view with a full-height sidebar (**Installed**, **Loaded Skins**, **Favorites**, **Layouts**, folder filters, and a full-width **Install Skin…** button), `⌘K` search, a two-column live-preview card grid with inline variant selectors, persistent Favorite, Edit, and Settings actions, instant hover tooltips, and a per-skin **Settings** sheet covering position, transparency, hover and fade duration, coordinates and display monitor, exact zoom (`1%` or `Control` + `10%`), load order, metadata, and compatibility notes.
+- **Menu bar popover and new brand icon.** Updated the app icon, menu bar template glyph, maintenance mark, and disk image artwork. Left-clicking the menu bar icon opens **Widget Library** directly; right-clicking opens a compact popover with **Widget Library**, **Install Skin…**, **Settings…**, **Check for Updates…** (with an orange version badge when an update is available), **About Deskset**, and **Quit Deskset**, while preserving Control-click for **Debug** and `!TrayMenu` compatibility.
+- **Developer mode toggle.** Added **Developer mode** in **Settings ▸ Debug & Log** (enabled by default) and the app menu. Turning it off streamlines skin right-click menus to show custom skin actions directly at the top level alongside **Variants**, **Settings**, **Compatibility Notes**, **Edit Skin…**, **Manage Skin…**, and **Unload Skin**, while holding `Option` (`⌥`) on right-click temporarily expands the full developer menu.
+- **`MinimumDeskset` package version field and install warning.** Skin Packager now writes `MinimumDeskset` (defaulting to the running Deskset version while retaining `MinimumRainmeter=5.0`), and the installer warns on confirmation when a package requests a newer Deskset release than the one installed.
+
+### Changed and improved
+
+- **Reorganized Settings, New Skin, and Skin Packager.** Consolidated **Settings** into **General** (with a three-card Appearance selector), **Desktop & Skins**, **Editor**, **Debug & Log**, and **About Deskset** (routing all About entry points and `!About` into Settings and returning to **General** after closing). Redesigned **New Skin** and **Skin Packager** with matching full-height sidebars, grouped cards, and crisp Light Mode surfaces.
+- **Local-only thumbnail previews and background efficiency.** Off-screen Widget Library thumbnails render local skin resources (including two-stage `FileView` icons) without starting remote HTTP/HTTPS `WebParser` transfers or `PingPlugin` probes, cache unloaded `[Metadata]` reads, and defer library model rebuilds while the window is closed.
+
+### Fixed
+
+- **Widget Library section filtering and active variants.** Switching sections clears stale folder filters, keeps **Loaded Skins** aligned with the currently running `.ini` variant when skins are loaded externally, and preserves scroll position when changing variants in place.
+- **Pending skin load handoff ordering.** Fixed a read-order race in `SkinRuntime` so peer and window bangs following `!ActivateConfig` or `!Skin:Load` wait reliably for the scheduled load.
+
+### Known limitations
+
+- Windows-only plugin DLLs and Windows programs launched by skins cannot run on macOS; `Manage → Game mode`, command-line `[!Launch][!Bang]...` arguments, and `#SETTINGSPATH#Crashes\` automatic crash dumps remain unimplemented.
+- Hardware sensor readings vary by Mac model and remain close approximations, and Windows fonts are replaced by similar Mac fonts.
+- Skin Studio and compatibility notes remain in English; new UI strings across all 38 languages have not yet been reviewed by native speakers on Weblate.
+- Packages created with Skin Packager and detailed Windows parity edge cases remain pending comparison on a Windows desktop.
+
+### Upgrading
+
+- Your skins, saved layouts, and settings are preserved when upgrading from 1.1.1 or earlier. Choose **Update** in the update notice or **Check for Updates…** in the Deskset menu, run `brew upgrade --cask deskset` if installed with Homebrew, or download the disk image for your Mac. Still supports macOS 13 and later on Apple silicon and Intel Macs.
+
+[Full changelog](https://github.com/jokyme/Deskset/compare/v1.1.1...v1.2.0)
+
 ## 1.1.1
 
 This release fixes tile menus and default shortcuts in the Stationery Launcher, keeps menu and system bangs in action order on skin threads, and improves multi-display positioning when Save Position is off.
