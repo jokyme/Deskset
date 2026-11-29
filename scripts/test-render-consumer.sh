@@ -118,7 +118,50 @@ func run() throws {
     imageSession.close()
     precondition(imageSession.isClosed, "Expected image session to be closed")
 
-    print("RenderConsumerSmoke OK: clock=\(clockImage.width)x\(clockImage.height) texts=\(stringValues.joined(separator: " | ")) image=\(img.width)x\(img.height)")
+    // 3. Load two interactive skins on mounted RainmeterSkinCanvasViews inside real NSWindows,
+    // click MeterButton on instance A through AppKit NSEvent mouseDown/mouseUp, and verify ONLY
+    // instance A changes MeterTarget from IDLE -> CLICKED while instance B stays IDLE.
+    let corpusDir = repoRoot.appendingPathComponent("TestSkins/CompatCorpus", isDirectory: true)
+    let actionURL = corpusDir.appendingPathComponent("11-UserActions/UserActions.ini")
+    let actionConfig = RainmeterSkinConfiguration(
+        skinsDirectory: corpusDir,
+        environment: fixedEnv,
+        appearanceName: NSAppearance.Name.aqua.rawValue,
+        scale: 2.0,
+        clock: fixedClock,
+        random: SkinRandom(seed: 42)
+    )
+    let sessionA = try RainmeterSkinSession(fileURL: actionURL, config: "CompatCorpus\\ActionA", configuration: actionConfig)
+    let sessionB = try RainmeterSkinSession(fileURL: actionURL, config: "CompatCorpus\\ActionB", configuration: actionConfig)
+    let viewA = sessionA.mountView()
+    let viewB = sessionB.mountView()
+
+    let winA = NSWindow(contentRect: NSRect(origin: .zero, size: sessionA.currentSize), styleMask: [.borderless], backing: .buffered, defer: false)
+    winA.contentView = viewA
+    let winB = NSWindow(contentRect: NSRect(origin: .zero, size: sessionB.currentSize), styleMask: [.borderless], backing: .buffered, defer: false)
+    winB.contentView = viewB
+
+    func targetText(of s: RainmeterSkinSession) -> String {
+        s.skin.meters.compactMap { $0 as? StringMeter }.first(where: { $0.name.lowercased() == "metertarget" })?.text ?? ""
+    }
+    precondition(targetText(of: sessionA) == "IDLE", "Expected initial IDLE on session A")
+    precondition(targetText(of: sessionB) == "IDLE", "Expected initial IDLE on session B")
+
+    // Click inside MeterButton (X=12, Y=14, W=120, H=26 -> flipped y=24 -> AppKit window y = height - 24)
+    let winPt = NSPoint(x: 40, y: sessionA.currentSize.height - 24)
+    let downEvent = NSEvent.mouseEvent(with: .leftMouseDown, location: winPt, modifierFlags: [], timestamp: 0, windowNumber: winA.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1.0)!
+    let upEvent = NSEvent.mouseEvent(with: .leftMouseUp, location: winPt, modifierFlags: [], timestamp: 0.05, windowNumber: winA.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0.0)!
+    viewA.mouseDown(with: downEvent)
+    viewA.mouseUp(with: upEvent)
+
+    precondition(targetText(of: sessionA) == "CLICKED", "Expected CLICKED on session A after AppKit click, got \(targetText(of: sessionA))")
+    precondition(targetText(of: sessionB) == "IDLE", "Expected sibling session B to remain IDLE, got \(targetText(of: sessionB))")
+    sessionA.unmountView()
+    sessionB.unmountView()
+    sessionA.close()
+    sessionB.close()
+
+    print("RenderConsumerSmoke OK: clock=\(clockImage.width)x\(clockImage.height) texts=\(stringValues.joined(separator: " | ")) image=\(img.width)x\(img.height) clickA=CLICKED siblingB=IDLE")
 }
 
 func writePNG(_ image: CGImage, to url: URL) throws {
