@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The stress suite on the engine thread (docs/skin-threading.md §15, phase 2): every skin of TestSkins (the Lua skins
 /// among them) and every default skin (the Stationery suite) runs in an app with `SkinThreading=engine`, so the app's

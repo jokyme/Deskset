@@ -262,7 +262,7 @@ func isSelfTest(_ path: String) -> Bool {
 
 func sourceFiles() -> [String] {
     var files: [String] = []
-    for folder in ["Sources/DesksetCore", "Sources/DesksetDraw", "Sources/Deskset", "Sources/CLua"] {
+    for folder in ["Sources/DesksetCore", "Sources/DesksetDraw", "Sources/DesksetRender", "Sources/Deskset", "Sources/CLua"] {
         guard let walker = FileManager.default.enumerator(atPath: root.appendingPathComponent(folder).path) else { continue }
         for case let relative as String in walker {
             let path = folder + "/" + relative

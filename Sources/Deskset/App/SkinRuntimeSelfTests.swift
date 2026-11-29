@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// A skin's two halves (docs/skin-threading.md §5.4, phase 2 step 1): `SkinRuntime` owns the skin on its executor,
 /// `SkinWindowController` keeps the window on the main thread, and they talk through messages, requests and exclusive

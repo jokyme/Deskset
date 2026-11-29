@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// What a skin costs while it runs, measured without a window:
 ///

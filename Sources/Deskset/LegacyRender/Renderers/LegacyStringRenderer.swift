@@ -4,6 +4,7 @@
 import AppKit
 import CoreText
 import DesksetCore
+import DesksetRender
 
 // String meter measuring and drawing with CoreText. `textSize` (the host's SkinHost.textSize) and `drawString`
 // both go through the skin's `LegacyTextLayoutCache`, so the measured size is exactly what gets drawn.

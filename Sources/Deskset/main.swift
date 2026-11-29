@@ -1,4 +1,12 @@
 import AppKit
+import DesksetRender
+
+RenderLog.install { message, level, source in
+    Log.write(message, level: level, source: source)
+}
+SkinFrameBatch.onCommit = {
+    FrameTimingLog.noteCommit()
+}
 
 if let status = AppRestart.runEarlyIfRequested(CommandLine.arguments) { exit(status) }
 

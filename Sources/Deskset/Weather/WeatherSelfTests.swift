@@ -1,6 +1,8 @@
 import AppKit
 import CoreLocation
 import DesksetCore
+import DesksetDraw
+import DesksetRender
 
 /// `Deskset --self-test Weather`: the app side of the weather plugins (docs/compat/weather.md) — the wiring, Location
 /// Services through `LocationCenter` (with a fake manager: nothing here asks macOS), the skin menu's credit, the SF

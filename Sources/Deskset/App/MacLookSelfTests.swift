@@ -1,5 +1,7 @@
 import AppKit
 import DesksetCore
+import DesksetDraw
+import DesksetRender
 
 /// The Mac look extensions as the app draws them (docs/compat/engine.md): the system font designs, SF Symbols as
 /// images, the appearance variables and the refresh when the appearance changes. The engine's side is in the core

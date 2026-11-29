@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum SVGDrawSelfTests {
     private static let red = RGBA(r: 255, g: 0, b: 0)

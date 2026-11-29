@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 enum ImageDrawValueSelfTests {
     private static let formats = [(scale: 1, bgra: false), (scale: 1, bgra: true),

@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 enum SceneBitmapSelfTests {
     static func run(_ t: AppTestRunner) {

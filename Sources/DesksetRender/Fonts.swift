@@ -4,15 +4,16 @@ import DesksetCore
 import DesksetDraw
 
 /// The drawing module's font service, backed by the app's existing registration and resolution.
-struct AppFontResolver: FontResolving {
-    var generation: Int { Fonts.generation }
-    func registerFolder(_ folder: String) { Fonts.registerFolder(folder) }
-    func resolve(_ request: FontRequest) -> ResolvedFont { Fonts.resolve(request) }
+public struct AppFontResolver: FontResolving {
+    public init() {}
+    public var generation: Int { Fonts.generation }
+    public func registerFolder(_ folder: String) { Fonts.registerFolder(folder) }
+    public func resolve(_ request: FontRequest) -> ResolvedFont { Fonts.resolve(request) }
 }
 
 extension TextLayoutCache {
     /// Existing app callers use the same font service as a skin's render context.
-    convenience init() {
+    package convenience init() {
         self.init(fonts: AppFontResolver())
     }
 }
@@ -44,21 +45,21 @@ extension TextLayoutCache {
 /// - Registering or unregistering a font clears what resolution kept, in one step with the change; `generation` then
 ///   moves on, and `didChangeNotification` is posted on the main thread: the app lays out its skins again
 ///   (`AppController.fontsChanged`).
-enum Fonts {
+public enum Fonts {
     /// Rainmeter FontSize → macOS point size.
-    static let sizeScale = 96.0 / 72.0
+    public static let sizeScale = 96.0 / 72.0
 
-    typealias Request = FontRequest
-    typealias Feature = FontFeature
-    typealias Resolved = ResolvedFont
-    typealias LineMetrics = FontLineMetrics
+    public typealias Request = FontRequest
+    public typealias Feature = FontFeature
+    public typealias Resolved = ResolvedFont
+    public typealias LineMetrics = FontLineMetrics
 
     /// Shear of simulated italic / oblique text (about 11°).
-    static let simulatedSlant: CGFloat = 0.2
+    public static let simulatedSlant: CGFloat = 0.2
 
     /// Incremented whenever the set of available fonts changes (layout caches key on it). Any thread; it never waits
     /// for a resolution under way.
-    static var generation: Int {
+    public static var generation: Int {
         generationLock.lock()
         defer { generationLock.unlock() }
         return currentGeneration
@@ -68,7 +69,7 @@ enum Fonts {
     /// loading, a layout reading its skin's font folder the first time, an installation, Refresh All), skins laid out
     /// before measured their text with a fallback font. Posted asynchronously, so that no skin is laid out again in the
     /// middle of the layout that registered the fonts.
-    static let didChangeNotification = Notification.Name("DesksetFontsDidChange")
+    public static let didChangeNotification = Notification.Name("DesksetFontsDidChange")
 
     /// Guards what resolution keeps (`cache`, `faceCache`, `memberCache`, `familyIndex`). A miss is resolved with the
     /// lock held, and the fonts queue holds it while it registers or unregisters fonts with Core Text and clears the
@@ -122,9 +123,9 @@ enum Fonts {
     /// for again after `missingFolderRecheck` seconds — a skin installed or a folder created later gets its fonts —
     /// and at once by `rescanFolder` (skin load / refresh, installation, Refresh All).
     private static var missingFolders: [String: TimeInterval] = [:]
-    static let missingFolderRecheck: TimeInterval = 5
+    package static let missingFolderRecheck: TimeInterval = 5
     /// Font file extensions loaded from `@Resources/Fonts` (TrueType, OpenType and their collections).
-    static let fontFileExtensions: Set<String> = ["ttf", "otf", "ttc", "otc"]
+    package static let fontFileExtensions: Set<String> = ["ttf", "otf", "ttc", "otc"]
 
     // MARK: Registration
 
@@ -161,7 +162,7 @@ enum Fonts {
                     try? FileManager.default.removeItem(at: copy)
                     let code = error.map { CFErrorGetCode($0.takeRetainedValue()) }
                     // 105 already registered, 305 duplicated name (the same font in two skins).
-                    if code != 105 && code != 305 { Log.write("Could not register font \(path)", level: .warning) }
+                    if code != 105 && code != 305 { RenderLog.write("Could not register font \(path)", level: .warning) }
                 }
             }
             registered[path] = registration
@@ -202,7 +203,7 @@ enum Fonts {
             try FileManager.default.copyItem(at: URL(fileURLWithPath: path), to: copy)
         } catch {
             registered[path]?.copy = nil
-            Log.write("Could not restore the copy of font \(path): \(error.localizedDescription)", level: .warning)
+            RenderLog.write("Could not restore the copy of font \(path): \(error.localizedDescription)", level: .warning)
         }
     }
 
@@ -210,7 +211,7 @@ enum Fonts {
     /// folder — macOS deletes files older than three days from it every night, and a copy keeps the original's
     /// dates, so the copy of an old font would disappear during the first night the app runs (Core Text could then
     /// neither read it again nor unregister it). Command-line runs and self-tests use the temporary folder.
-    static func copiesBase(appBundle: Bool = Paths.isAppBundle) -> URL {
+    package static func copiesBase(appBundle: Bool = Bundle.main.bundleURL.pathExtension == "app") -> URL {
         let fm = FileManager.default
         if appBundle, let caches = fm.urls(for: .cachesDirectory, in: .userDomainMask).first {
             return caches.appendingPathComponent("Deskset/Fonts", isDirectory: true)
@@ -232,14 +233,14 @@ enum Fonts {
             try fm.createDirectory(at: folder, withIntermediateDirectories: true)
             return folder
         } catch {
-            Log.write("Cannot create a folder for skin fonts: \(error.localizedDescription)", level: .warning)
+            RenderLog.write("Cannot create a folder for skin fonts: \(error.localizedDescription)", level: .warning)
             return nil
         }
     }()
     private static var copyCounter = 0
 
     /// Deletes this process's font copies (the app quits; command-line runs leave them to the next start).
-    static func removePrivateCopies() {
+    public static func removePrivateCopies() {
         onQueue {
             guard copyCounter > 0, let folder = copiesFolder else { return }
             try? FileManager.default.removeItem(at: folder)
@@ -273,7 +274,7 @@ enum Fonts {
     /// replaced since the last load are picked up by a refresh. Call it where the skin is owned (it reads the skin's
     /// settings); it waits for the fonts queue. True when this changed the fonts (`generation` moved on).
     @discardableResult
-    static func registerFonts(for skin: Skin) -> Bool {
+    public static func registerFonts(for skin: Skin) -> Bool {
         let files = skin.settings.localFonts
         let folder = skin.resourcesDirectory.appendingPathComponent("Fonts", isDirectory: true).path
         return onQueue {
@@ -288,7 +289,7 @@ enum Fonts {
     /// does, from `TextStyle.fontFolder`). A missing folder is looked for again after `missingFolderRecheck`
     /// seconds, not remembered for good. Any thread: a folder already read, or still missing, is answered without the
     /// fonts queue; otherwise the caller waits for the queue, and returns once the folder's fonts are registered.
-    static func registerFolder(_ folder: String, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
+    public static func registerFolder(_ folder: String, now: TimeInterval = ProcessInfo.processInfo.systemUptime) {
         guard !folder.isEmpty, needsReading(folder, now: now) else { return }
         // Most skins have no font folder and look for it again every few seconds: a folder still missing is noted
         // without the queue, so a layout never waits behind another skin's registration or a rescan just to learn that.
@@ -348,7 +349,7 @@ enum Fonts {
     /// (`generation` moved on; skins already laid out should then be laid out again, see `Skin.fontsDidChange()`).
     /// Any thread; it waits for the fonts queue.
     @discardableResult
-    static func rescanFolder(_ folder: String) -> Bool {
+    public static func rescanFolder(_ folder: String) -> Bool {
         guard !folder.isEmpty else { return false }
         return onQueue { rescan(folder) }
     }
@@ -375,7 +376,7 @@ enum Fonts {
 
     /// `rescanFolder` for several folders, in one go on the fonts queue; true when any of them changed the fonts.
     @discardableResult
-    static func rescanFolders(_ folders: [String]) -> Bool {
+    public static func rescanFolders(_ folders: [String]) -> Bool {
         onQueue {
             var changed = false
             for folder in Set(folders) where !folder.isEmpty && rescan(folder) { changed = true }
@@ -386,7 +387,7 @@ enum Fonts {
     /// Refresh All: every font folder seen so far is read again, and folders that were missing are looked for again
     /// the next time a skin uses them.
     @discardableResult
-    static func rescanAllFolders() -> Bool {
+    public static func rescanAllFolders() -> Bool {
         onQueue {
             folderLock.lock()
             let known = registeredFolders
@@ -399,7 +400,7 @@ enum Fonts {
     }
 
     /// Font files in a folder (sorted, at most 256), or nil when the folder cannot be read (missing).
-    static func fontFiles(in folder: String) -> [String]? {
+    package static func fontFiles(in folder: String) -> [String]? {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder) else { return nil }
         return names.sorted()
             .filter { !$0.hasPrefix(".") && fontFileExtensions.contains(($0 as NSString).pathExtension.lowercased()) }
@@ -408,17 +409,17 @@ enum Fonts {
     }
 
     /// Whether `folder` is known to be missing right now (tests).
-    static func isRememberedAsMissing(_ folder: String) -> Bool {
+    package static func isRememberedAsMissing(_ folder: String) -> Bool {
         folderLock.lock()
         defer { folderLock.unlock() }
         return missingFolders[folder] != nil
     }
 
     /// Runs `body` on the fonts queue and waits for it, as a registration does (tests hold the queue with it).
-    static func runOnQueue(_ body: () -> Void) { onQueue(body) }
+    package static func runOnQueue(_ body: () -> Void) { onQueue(body) }
 
     /// The private copy registered for the font file at `path`, nil when none is (tests).
-    static func registeredCopy(ofFile path: String) -> URL? { onQueue { registered[path]?.copy } }
+    package static func registeredCopy(ofFile path: String) -> URL? { onQueue { registered[path]?.copy } }
 
     /// Forgets what resolution kept (again: every change already did) and moves `generation` on, then tells the app
     /// (`didChangeNotification`). Runs on the fonts queue, once Core Text has the new set of fonts.
@@ -443,16 +444,16 @@ enum Fonts {
     // MARK: Resolution
 
     /// The base font of a String meter (compatibility helper).
-    static func font(for style: TextStyle) -> NSFont {
+    public static func font(for style: TextStyle) -> NSFont {
         resolve(request(for: style)).font as NSFont
     }
 
-    static func request(for style: TextStyle) -> Request {
+    public static func request(for style: TextStyle) -> Request {
         Request(style: style)
     }
 
     /// The font for `request`, cached until the fonts change. Any thread.
-    static func resolve(_ request: Request) -> Resolved {
+    public static func resolve(_ request: Request) -> Resolved {
         lock.lock()
         defer { lock.unlock() }
         if let hit = cache[request] { return hit }
@@ -506,7 +507,7 @@ enum Fonts {
     }
 
     /// The designs of the Mac system font (`NSFontDescriptor.SystemDesign`).
-    enum SystemDesign: CaseIterable {
+    package enum SystemDesign: CaseIterable {
         case standard, rounded, monospaced, serif
 
         var descriptorDesign: NSFontDescriptor.SystemDesign {
@@ -533,7 +534,7 @@ enum Fonts {
     /// Rounded, SF Mono, New York) name them too: those families are not installed on a Mac by default, and when a
     /// user installed them, the installed family wins (resolution looks for installed families first). `System` is
     /// the system font: on Windows it names an old bitmap font, which skins hardly use.
-    static let systemDesigns: [String: SystemDesign] = [
+    package static let systemDesigns: [String: SystemDesign] = [
         "system": .standard,
         "system rounded": .rounded, "sf pro rounded": .rounded, "sf rounded": .rounded, "ui-rounded": .rounded,
         "system mono": .monospaced, "system monospaced": .monospaced, "sf mono": .monospaced,
@@ -543,12 +544,12 @@ enum Fonts {
 
     /// The design of the system font a FontFace name stands for (nil for any other name). Installed families are not
     /// looked at: resolution does that first.
-    static func systemDesign(named face: String) -> SystemDesign? {
+    package static func systemDesign(named face: String) -> SystemDesign? {
         systemDesigns[face.trimmingCharacters(in: .whitespaces).lowercased()]
     }
 
     /// The system font of `design` at `size` points, regular weight (the editor's font menu shows each in its face).
-    static func systemFont(design: SystemDesign, size: CGFloat) -> NSFont {
+    package static func systemFont(design: SystemDesign, size: CGFloat) -> NSFont {
         let font = NSFont.systemFont(ofSize: size)
         guard design != .standard, let descriptor = font.fontDescriptor.withDesign(design.descriptorDesign) else {
             return font
@@ -604,7 +605,7 @@ enum Fonts {
 
     /// The installed family called `name` (in any case), spelled as the font system spells it; nil when no such family
     /// is installed (hidden families, whose names start with a dot, count as not installed).
-    static func installedFamily(named name: String) -> String? {
+    package static func installedFamily(named name: String) -> String? {
         lock.lock()
         defer { lock.unlock() }
         return installedFamily(name.lowercased())
@@ -643,7 +644,7 @@ enum Fonts {
 
     /// How a FontFace name is shown on the Mac, for the editor: nil when no substitution applies (an installed
     /// family, or an unknown name); otherwise the family used instead, "System Font" for the system font.
-    static func substitution(for name: String) -> String? {
+    package static func substitution(for name: String) -> String? {
         let key = name.trimmingCharacters(in: .whitespaces).lowercased()
         if let design = systemDesigns[key] { return design == .standard ? "System Font" : design.faceName }
         guard let sub = substitutes[key] else { return nil }
@@ -855,7 +856,7 @@ enum Fonts {
         (900, 0.62), (1000, 0.7),
     ]
 
-    static func nsWeight(css: Int) -> CGFloat {
+    package static func nsWeight(css: Int) -> CGFloat {
         let v = Double(min(max(css, 1), 999))
         guard let first = weightTable.first, v > first.css else { return CGFloat(weightTable[0].trait) }
         for (a, b) in zip(weightTable, weightTable.dropFirst()) where v <= b.css {

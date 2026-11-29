@@ -8,6 +8,8 @@ let package = Package(
         .executable(name: "Deskset", targets: ["Deskset"]),
         .executable(name: "DesksetSelfTest", targets: ["DesksetSelfTest"]),
         .library(name: "DesksetCore", targets: ["DesksetCore"]),
+        .library(name: "DesksetDraw", targets: ["DesksetDraw"]),
+        .library(name: "DesksetRender", targets: ["DesksetRender"]),
     ],
     targets: [
         // Lua 5.1.5 for Measure=Script (MIT): Lua's own files are embedded unmodified; Deskset's shim files
@@ -21,12 +23,21 @@ let package = Package(
         ),
         // Pure logic engine. Foundation (+ embedded Lua) only.
         .target(name: "DesksetCore", dependencies: ["CLua"]),
-        // Rendering values and capabilities; AppKit implementations stay in the app.
+        // Rendering values and capabilities; AppKit implementations stay in DesksetRender.
         .target(name: "DesksetDraw", dependencies: ["DesksetCore"]),
+        // Shared AppKit-backed Rainmeter rendering, fonts, symbols, bitmap caching and minimal skin session lifecycle.
+        .target(
+            name: "DesksetRender",
+            dependencies: ["DesksetCore", "DesksetDraw"],
+            linkerSettings: [
+                .linkedFramework("AppKit"),
+                .linkedFramework("CoreText"),
+            ]
+        ),
         // AppKit menu bar app.
         .executableTarget(
             name: "Deskset",
-            dependencies: ["DesksetCore", "DesksetDraw"],
+            dependencies: ["DesksetCore", "DesksetDraw", "DesksetRender"],
             linkerSettings: [
                 .linkedFramework("AppKit"),
                 .linkedFramework("IOKit"),

@@ -2,6 +2,7 @@ import AppKit
 import ImageIO
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum DrawImageSelfTests {
     private static let mappings: [(name: String, transform: CGAffineTransform, horizontal: CGFloat,

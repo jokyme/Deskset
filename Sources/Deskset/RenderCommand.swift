@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 /// Options of `Deskset --render`, parsed leniently: bad numbers fall back to defaults (with a warning), values are
 /// clamped to sane ranges.

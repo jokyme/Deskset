@@ -3,7 +3,7 @@ import DesksetCore
 import DesksetDraw
 
 /// Draws a skin into the current (flipped, top-left origin) graphics context.
-enum SkinRenderer {
+public enum SkinRenderer {
     /// Meters in file order. Content meters (`Container=`) are drawn where their container is in that order, clipped
     /// to the container's W×H and "only drawn on solid pixels of the container"; "the container meter itself is not
     /// drawn, just the content", and "any transparency of both the container and the content is cumulative"
@@ -13,13 +13,13 @@ enum SkinRenderer {
     /// (`glass: .window`), every other drawing shows a stand-in (`GlassPlaceholder`).
     ///
     /// Only the skin's owner may draw it: drawing uses and fills the skin's `SkinRenderContext`.
-    static func draw(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing = .placeholder(dark: nil)) {
+    public static func draw(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing = .placeholder(dark: nil)) {
         draw(skin, in: ctx, target: .capture(ctx, glass: DrawExecutor.paint(glass)))
     }
 
     /// The desktop view's snapshot uses the same user zoom as its frame producer. Other callers keep their own
     /// logical-coordinate transforms (for example the editor's preview and layer thumbnails).
-    static func drawZoomed(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing = .placeholder(dark: nil)) {
+    public static func drawZoomed(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing = .placeholder(dark: nil)) {
         ctx.saveGState()
         defer { ctx.restoreGState() }
         let zoom = CGFloat(skin.effectiveZoomFactor)
@@ -28,7 +28,7 @@ enum SkinRenderer {
     }
 
     /// An owned bitmap's entry point keeps the scene state explicitly established by its caller.
-    static func draw(_ skin: Skin, in ctx: CGContext, target: DrawTarget) {
+    public static func draw(_ skin: Skin, in ctx: CGContext, target: DrawTarget) {
         let context = SkinRenderContext.of(skin)
         let scene = context.sceneProjector.project(skin, environment: sceneEnvironment(skin, ctx),
                                                   glassSource: target.glassPaint == .hitArea ? .published : .current)
@@ -37,7 +37,7 @@ enum SkinRenderer {
     }
 
     /// What `draw` puts under the meters: the glass (or where it catches the mouse) and the skin's background.
-    static func drawBase(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing) {
+    public static func drawBase(_ skin: Skin, in ctx: CGContext, glass: GlassDrawing) {
         let context = SkinRenderContext.of(skin)
         let scene = context.sceneProjector.project(skin, environment: sceneEnvironment(skin, ctx),
                                                   glassSource: glass == .window ? .published : .current)
@@ -45,7 +45,7 @@ enum SkinRenderer {
     }
 
     /// Captured drawing facts for the owner-side adapters. The execution layer receives only the resulting values.
-    static func sceneEnvironment(_ skin: Skin, _ ctx: CGContext) -> AppSceneEnvironment {
+    public static func sceneEnvironment(_ skin: Skin, _ ctx: CGContext) -> AppSceneEnvironment {
         let target = DrawTarget.capture(ctx)
         return AppSceneEnvironment(scale: Double(target.maximumPixelsPerPoint),
                                    appearance: skin.host?.environment(for: skin).appearance ?? .light,
@@ -53,17 +53,17 @@ enum SkinRenderer {
     }
 
     /// The meters `draw` draws itself, in order: the visible ones outside containers (a container draws its content).
-    static func topLevelMeters(_ skin: Skin) -> [Meter] {
+    package static func topLevelMeters(_ skin: Skin) -> [Meter] {
         skin.meters.filter { !$0.hidden && $0.container == nil }
     }
 
     /// The content of a container (every meter whose Container it is, hidden or not).
-    static func content(of container: Meter, in skin: Skin) -> [Meter] {
+    package static func content(of container: Meter, in skin: Skin) -> [Meter] {
         skin.meters.filter { $0.container === container }
     }
 
     /// One of `topLevelMeters`, as `draw` draws it.
-    static func drawTopLevel(_ meter: Meter, of skin: Skin, in ctx: CGContext, _ context: SkinRenderContext) {
+    package static func drawTopLevel(_ meter: Meter, of skin: Skin, in ctx: CGContext, _ context: SkinRenderContext) {
         guard let index = skin.meters.firstIndex(where: { $0 === meter }) else { return }
         let scene = context.sceneProjector.project(skin, environment: sceneEnvironment(skin, ctx), glassSource: .published)
         DrawExecutor.draw(scene.drawingItems(for: scene.elements[index]), in: ctx, context: context,
@@ -71,7 +71,7 @@ enum SkinRenderer {
     }
 
     /// How glass appears in a drawing (see `draw`).
-    enum GlassDrawing: Equatable {
+    public enum GlassDrawing: Equatable {
         /// A stand-in for the glass (`GlassPlaceholder`); `dark`: over a dark background, a light one, or unknown.
         case placeholder(dark: Bool?)
         /// The skin window: the real glass is behind the drawing, which only makes it catch the mouse.
@@ -82,14 +82,14 @@ enum SkinRenderer {
 
     /// One meter with its background, bevel and TransformationMatrix (the Skin Studio's thumbnails of single layers),
     /// its glass as a stand-in. Only the owner of the meter's skin may draw it.
-    static func drawMeter(_ meter: Meter, _ ctx: CGContext, glassDark: Bool? = nil) {
+    package static func drawMeter(_ meter: Meter, _ ctx: CGContext, glassDark: Bool? = nil) {
         drawMeters([meter], ctx, glassDark: glassDark)
     }
 
     /// Several meters into one picture, in the given order (the Skin Studio's thumbnails of runs and selections):
     /// first the glass stand-ins of all of them, then the meters, so the glass stays behind everything drawn, as in
     /// the skin window. Only the owner of the meters' skin may draw them.
-    static func drawMeters(_ meters: [Meter], _ ctx: CGContext, glassDark: Bool? = nil) {
+    package static func drawMeters(_ meters: [Meter], _ ctx: CGContext, glassDark: Bool? = nil) {
         let captured = meters.enumerated().map { index, meter in
             let context = SkinRenderContext.of(meter.skin)
             let element = context.sceneProjector.projectElement(meter, index: index,
@@ -110,7 +110,7 @@ enum SkinRenderer {
 
     // MARK: Background primitives
 
-    static func fill(_ rect: CGRect, _ c1: RGBA, _ c2: RGBA?, angle: Double, _ ctx: CGContext) {
+    package static func fill(_ rect: CGRect, _ c1: RGBA, _ c2: RGBA?, angle: Double, _ ctx: CGContext) {
         DrawPrimitives.fill(rect, c1, c2, angle: angle, ctx)
     }
 
@@ -118,21 +118,21 @@ enum SkinRenderer {
     /// will represent the color on the left and top edges … BevelColor2 … on the right and bottom"; for a sunken
     /// one BevelColor is on the right and bottom and BevelColor2 on the left and top. Defaults: white / black. The
     /// context is flipped, so the top edge is at `minY`.
-    static func drawBevel(_ rect: CGRect, _ type: Int, light: RGBA?, dark: RGBA?, _ ctx: CGContext) {
+    package static func drawBevel(_ rect: CGRect, _ type: Int, light: RGBA?, dark: RGBA?, _ ctx: CGContext) {
         DrawPrimitives.drawBevel(rect, type, light: light, dark: dark, ctx)
     }
 
     // MARK: Images
 
     /// Draws a CGImage upright into a flipped context.
-    static func drawCGImage(_ image: CGImage, in rect: CGRect, _ ctx: CGContext, alpha: CGFloat = 1) {
+    package static func drawCGImage(_ image: CGImage, in rect: CGRect, _ ctx: CGContext, alpha: CGFloat = 1) {
         DesksetDraw.ImageRenderer.drawCGImage(image, in: rect, ctx, alpha: alpha)
     }
 
     /// Tiles `image` over `rect`, the first tile at its top-left corner, tiles upright. CoreGraphics does the tiling
     /// in one call and only for the visible (clipped) area: drawing tile by tile took one draw call per tile, i.e. a
     /// million calls per frame for a 1×1 image on a 1000×1000 skin, and practically forever for huge skin sizes.
-    static func tile(_ image: CGImage, in rect: CGRect, _ ctx: CGContext, density: Images.Density = .one) {
+    package static func tile(_ image: CGImage, in rect: CGRect, _ ctx: CGContext, density: DesksetDraw.Images.Density = .one) {
         DesksetDraw.ImageRenderer.tile(image, in: rect, ctx, density: density)
     }
 }

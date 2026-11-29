@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Reloads on the engine thread (docs/skin-threading.md §15, phase 2 review): a skin's bangs never reach another skin
 /// before that one has loaded, OnCloseAction's bangs for the app are carried out, skins reloaded together load one

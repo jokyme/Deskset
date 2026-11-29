@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 // InputText plugin (manual: /manual/plugins/inputtext/): a real text field shown over the skin.
 //

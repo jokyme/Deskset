@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The Studio window's canvas: the backdrop (the desktop picture read without ever asking macOS for permission, the
 /// workbench), the other widgets around it, the preview bar (the Mac's look, glass, sample data and a frozen time in

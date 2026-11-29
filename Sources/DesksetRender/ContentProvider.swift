@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetDraw
 
 // Where a skin's frames go on screen (docs/skin-threading.md §7.3, §15 "Phase 2: plan"). The skin's runtime draws each
 // frame on its executor (`SkinFrameProducer`) and hands it to its window's content provider, the seam between the two
@@ -7,16 +8,16 @@ import DesksetCore
 // a later, layer-based runtime replaces it, so nothing outside a provider touches what it shows.
 
 /// One finished picture of a skin.
-struct SkinFrame {
+public struct SkinFrame {
     /// The picture, top row first, in the window's colour space: `size` × `scale` pixels.
-    let image: CGImage
+    public let image: CGImage
     /// The points the picture covers from the window's top-left corner: its pixels over `scale`, so that it is never
     /// stretched (a skin of 100.3 points at 2× is a picture of 201 pixels, 100.5 points).
-    let size: CGSize
+    public let size: CGSize
     /// Pixels per point: the window's backing scale factor when the frame was drawn.
-    let scale: CGFloat
+    public let scale: CGFloat
 
-    init(image: CGImage, scale: CGFloat) {
+    public init(image: CGImage, scale: CGFloat) {
         self.image = image
         self.scale = scale
         size = CGSize(width: CGFloat(image.width) / scale, height: CGFloat(image.height) / scale)
@@ -26,7 +27,7 @@ struct SkinFrame {
 /// What a skin's window shows of it. The frame producer calls `present`, `setVisible` and `setScale` on the skin's
 /// executor, one at a time; `teardown` comes from the main thread once the window has closed, and may meet a frame
 /// under way: a provider is safe for that.
-protocol ContentProvider: AnyObject {
+public protocol ContentProvider: AnyObject {
     /// Shows `frame` from the window's top-left corner, at once and without animation, in place of the one before.
     func present(_ frame: SkinFrame)
     /// Whether the window can be seen now: shown, not covered, not hidden by a bang. The producer draws no frames while
@@ -41,7 +42,7 @@ protocol ContentProvider: AnyObject {
     func releaseContents()
 }
 
-extension ContentProvider {
+public extension ContentProvider {
     func releaseContents() {}
 }
 
@@ -58,7 +59,7 @@ extension ContentProvider {
 /// - Clicks on its fully transparent pixels go through to what is below the window, as on a view's own layer
 ///   (`hitTestByAlpha`).
 /// - Nothing outside this class touches `contentLayer`.
-final class LayerContentProvider: ContentProvider {
+public final class LayerContentProvider: ContentProvider {
     /// Guards the layer and the state below: `teardown` comes from the main thread, frames from the skin's executor.
     private let lock = NSLock()
     private let contentLayer = CALayer()
@@ -69,7 +70,7 @@ final class LayerContentProvider: ContentProvider {
 
     /// Main thread: the content layer goes into `view`'s layer, which the view makes (and keeps: AppKit keeps a layer the
     /// view asked for when the view moves to another window, as when a skin's panel is replaced).
-    init(in view: NSView) {
+    public init(in view: NSView) {
         view.wantsLayer = true
         let layer = contentLayer
         layer.name = "Deskset skin content"
@@ -99,7 +100,7 @@ final class LayerContentProvider: ContentProvider {
     }
 
     /// Whether clicks on `layer` are found by the alpha of its contents (`hitTestByAlpha`).
-    static func isHitTestedByAlpha(_ layer: CALayer) -> Bool {
+    public static func isHitTestedByAlpha(_ layer: CALayer) -> Bool {
         guard layer.responds(to: NSSelectorFromString(alphaHitTestKey)) else { return false }
         return (layer.value(forKey: alphaHitTestKey) as? Bool) == true
     }
@@ -110,7 +111,7 @@ final class LayerContentProvider: ContentProvider {
         "hidden": NSNull(), "onOrderIn": NSNull(), "onOrderOut": NSNull(), "sublayers": NSNull(),
     ]
 
-    func present(_ frame: SkinFrame) {
+    public func present(_ frame: SkinFrame) {
         lock.lock()
         defer { lock.unlock() }
         guard !isTornDown else { return }
@@ -122,7 +123,7 @@ final class LayerContentProvider: ContentProvider {
         presented += 1
     }
 
-    func setVisible(_ visible: Bool) {
+    public func setVisible(_ visible: Bool) {
         lock.lock()
         defer { lock.unlock() }
         self.visible = visible
@@ -130,21 +131,21 @@ final class LayerContentProvider: ContentProvider {
 
     /// The layer's `contentsScale` changes with the next frame, drawn at the new scale: changed now, it would show the
     /// frame on screen at another size until then.
-    func setScale(_ scale: CGFloat) {
+    public func setScale(_ scale: CGFloat) {
         lock.lock()
         defer { lock.unlock() }
         self.scale = scale
     }
 
     /// Lets go of the picture (the window is ordered out); the next `present` shows one again.
-    func releaseContents() {
+    public func releaseContents() {
         lock.lock()
         defer { lock.unlock() }
         guard !isTornDown else { return }
         transaction { contentLayer.contents = nil }
     }
 
-    func teardown() {
+    public func teardown() {
         lock.lock()
         defer { lock.unlock() }
         guard !isTornDown else { return }
@@ -153,6 +154,12 @@ final class LayerContentProvider: ContentProvider {
             contentLayer.contents = nil
             contentLayer.removeFromSuperlayer()
         }
+    }
+
+    public var presentedCount: Int {
+        lock.lock()
+        defer { lock.unlock() }
+        return presented
     }
 
     /// An explicit transaction with actions disabled (docs/skin-threading.md §7.3, rule 2). Inside a turn of frames it
@@ -171,18 +178,18 @@ final class LayerContentProvider: ContentProvider {
 
     /// What the layer shows now: its picture, bounds, scale, where it sits in its superlayer and which layer that is, and
     /// whether clicks on its transparent pixels go through.
-    struct Shown {
-        var image: CGImage?
-        var bounds: CGRect
-        var scale: CGFloat
-        var position: CGPoint
-        var anchorPoint: CGPoint
-        weak var superlayer: CALayer?
-        var isAttached: Bool
-        var isHitTestedByAlpha: Bool
+    package struct Shown {
+        package var image: CGImage?
+        package var bounds: CGRect
+        package var scale: CGFloat
+        package var position: CGPoint
+        package var anchorPoint: CGPoint
+        package weak var superlayer: CALayer?
+        package var isAttached: Bool
+        package var isHitTestedByAlpha: Bool
     }
 
-    var shown: Shown {
+    package var shown: Shown {
         lock.lock()
         defer { lock.unlock() }
         let layer = contentLayer
@@ -194,12 +201,77 @@ final class LayerContentProvider: ContentProvider {
     }
 
     /// Frames presented, what the provider was last told, and whether it was torn down.
-    var state: (presented: Int, visible: Bool, scale: CGFloat, tornDown: Bool) {
+    package var state: (presented: Int, visible: Bool, scale: CGFloat, tornDown: Bool) {
         lock.lock()
         defer { lock.unlock() }
         return (presented, visible, scale, isTornDown)
     }
 
     /// Whether `layer` is the content layer (tests: the view's layer has no other sublayer).
-    func isContentLayer(_ layer: CALayer) -> Bool { layer === contentLayer }
+    package func isContentLayer(_ layer: CALayer) -> Bool { layer === contentLayer }
+}
+
+/// The Core Animation transaction a turn's frames go in (`SkinFrameTurn`): opened by the first frame presented in it,
+/// committed once when the turn's producers are done (and flushed off the main thread, where no run loop observer of
+/// Core Animation's commits it). A frame presented outside a turn (the first frame, drawn while a skin loads) has a
+/// transaction of its own. Per thread.
+package enum SkinFrameBatch {
+    private final class State {
+        var depth = 0
+        var opened = false
+        var commits = 0
+    }
+
+    private static let key = "DesksetSkinFrameBatch"
+    /// Outermost transactions committed for frames and layer changes of skin content (measurements, tests).
+    private static let commitCount = Guarded(0)
+    package static var onCommit: (() -> Void)?
+
+    private static var state: State {
+        let dictionary = Thread.current.threadDictionary
+        if let state = dictionary[key] as? State { return state }
+        let state = State()
+        dictionary[key] = state
+        return state
+    }
+
+    /// Runs `body` as a turn's batch: what is presented in it is committed once, at the end (true when there was).
+    @discardableResult
+    package static func run(_ body: () -> Void) -> Bool {
+        let state = self.state
+        state.depth += 1
+        body()
+        state.depth -= 1
+        guard state.depth == 0, state.opened else { return false }
+        state.opened = false
+        CATransaction.commit()
+        committed()
+        return true
+    }
+
+    /// A content provider is about to change its layer: inside a batch its transaction is opened now (once) and the
+    /// change goes with it (true); outside one the provider commits its own (false).
+    package static func join() -> Bool {
+        let state = self.state
+        guard state.depth > 0 else { return false }
+        if !state.opened {
+            state.opened = true
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+        }
+        return true
+    }
+
+    /// An outermost transaction was committed: flushed off the main thread, and counted.
+    package static func committed() {
+        if !Thread.isMainThread { CATransaction.flush() }
+        state.commits += 1
+        commitCount.access { $0 += 1 }
+        onCommit?()
+    }
+
+    /// Outermost commits so far.
+    package static var commits: Int { commitCount.current }
+    /// Outermost commits so far on this thread (tests).
+    package static var threadCommits: Int { state.commits }
 }

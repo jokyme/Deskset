@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import UniformTypeIdentifiers
+import DesksetRender
 
 /// What the install confirmation shows for an inspected package (kept free of views so it can be tested).
 struct InstallSummary: Equatable {

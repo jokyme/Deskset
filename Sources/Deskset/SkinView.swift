@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Borderless, transparent, non-activating panel that hosts one skin. It becomes key only when the skin asks for
 /// focus events (see `SkinView.needsPanelToBecomeKey`), so clicking a widget does not steal keyboard focus.

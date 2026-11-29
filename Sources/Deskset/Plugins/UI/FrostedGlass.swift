@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 // FrostedGlass (third-party plugin; usage documentation of v1.2.0 on the Rainmeter forums, "[v1.2.0] FrostedGlass -
 // Now more customizable", and the project README): blur / acrylic / mica behind the whole skin window, optional

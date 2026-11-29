@@ -265,12 +265,12 @@ event.pointerState	Sources/Deskset/ClickThroughOverride.swift	3	ClickThrough ove
 timer.Timer	Sources/Deskset/ClickThroughOverride.swift	1	ClickThrough override: modifier keys, buttons and pointer read on a timer while a skin is click-through
 timer.runLoopAdd	Sources/Deskset/ClickThroughOverride.swift	1	ClickThrough override: modifier keys, buttons and pointer read on a timer while a skin is click-through
 
-background.mainHop	Sources/Deskset/Fonts.swift	1	font registration queue and private font copies; retry throttling
-background.queue	Sources/Deskset/Fonts.swift	1	font registration queue and private font copies; retry throttling
-effect.fileWrite	Sources/Deskset/Fonts.swift	8	app files (state, log, caches); not a skin effect
-effect.signal	Sources/Deskset/Fonts.swift	1	font registration queue and private font copies; retry throttling
-mono.systemUptime	Sources/Deskset/Fonts.swift	2	font registration queue and private font copies; retry throttling
-random.pid	Sources/Deskset/Fonts.swift	2	font registration queue and private font copies; retry throttling
+background.mainHop	Sources/DesksetRender/Fonts.swift	1	font registration queue and private font copies; retry throttling
+background.queue	Sources/DesksetRender/Fonts.swift	1	font registration queue and private font copies; retry throttling
+effect.fileWrite	Sources/DesksetRender/Fonts.swift	8	app files (state, log, caches); not a skin effect
+effect.signal	Sources/DesksetRender/Fonts.swift	1	font registration queue and private font copies; retry throttling
+mono.systemUptime	Sources/DesksetRender/Fonts.swift	2	font registration queue and private font copies; retry throttling
+random.pid	Sources/DesksetRender/Fonts.swift	2	font registration queue and private font copies; retry throttling
 
 mono.systemUptime	Sources/Deskset/LegacyRender/LegacyImages.swift	2	the frozen copy of Images (debug builds only): image cache ageing; not a skin input
 

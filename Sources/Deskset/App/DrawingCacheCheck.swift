@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Checks that a skin window's picture (`SkinBitmapDrawing`, which copies the meters that did not change) always shows
 /// what a full drawing of the skin shows:

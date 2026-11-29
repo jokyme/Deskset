@@ -2,6 +2,7 @@
 import AppKit
 import Darwin
 import DesksetCore
+import DesksetRender
 
 /// The frozen copy of the renderer (`LegacyRender/`, debug builds only) draws what the renderer draws, byte for byte:
 /// the same skins, in one process, at the same moment, through both paths — `--render`'s bitmap in sRGB at 1x and 2x,

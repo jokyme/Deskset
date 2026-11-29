@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 // What crosses between a skin's two halves (docs/skin-threading.md §5.4): messages from the main thread (or another
 // skin) to the runtime, which owns the `Skin` on its executor, and requests from the runtime to the main thread, which

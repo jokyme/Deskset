@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The canvas pane's view: lays out what floats over the canvas (the caption above the widget, the capsule at the top,
 /// the preview bar and the zoom capsule at the bottom) and passes keys it knows to the window.

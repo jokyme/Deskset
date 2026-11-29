@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Legacy ANSI skins are read in the code page of the user's language, as Rainmeter reads them in the Windows locale's
 /// (old Chinese skins are often GBK): main.swift sets `TextDecoding.ansiCodePage` first thing, except under

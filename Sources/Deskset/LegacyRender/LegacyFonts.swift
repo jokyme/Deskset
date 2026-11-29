@@ -4,6 +4,7 @@
 import AppKit
 import CoreText
 import DesksetCore
+import DesksetRender
 
 /// Fonts: Rainmeter sizes are points at 96 DPI; Windows font names are mapped to Mac equivalents.
 ///

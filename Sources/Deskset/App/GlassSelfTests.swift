@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// MacGlass in the app (SkinGlass.swift): the skin window holds the glass views the engine asks for, behind the skin's
 /// drawing; the macOS 13–15 fallback; the stand-ins drawn where there is no window. Uses TestSkins/Mac/Glass.

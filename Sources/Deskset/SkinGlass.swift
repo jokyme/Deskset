@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 // MacGlass (a Deskset extension; DesksetCore/Engine/Glass.swift, docs/compat/engine.md): the glass lives inside the
 // skin window, under the skin's own drawing. The window's content view is a `SkinContentView` holding the glass views

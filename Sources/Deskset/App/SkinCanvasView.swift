@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The Studio's preview canvas: draws the skin using `SkinRenderer` inside a magnifying scroll view.
 final class SkinCanvasView: NSView {

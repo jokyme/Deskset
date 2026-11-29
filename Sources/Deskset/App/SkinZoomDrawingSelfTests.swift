@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Desktop zoom is applied to drawing commands, window geometry and native glass at the same logical scale.
 enum SkinZoomDrawingSelfTests {
