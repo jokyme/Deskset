@@ -1886,4 +1886,117 @@ private func rmskinManualConformanceTests(_ t: TestRunner) {
         t.equal(inspection.headerImageURL, nil)
         t.check(inspection.warnings.contains { $0.contains("RMSKIN.bmp") })
     }
+
+    t.suite("Rmskin: two-variant package with shared @Resources, relative includes, case lookup, conflict, refresh, cancel and minimum version") {
+        let dir = t.temporaryDirectory("rmskin-two-variants")
+        defer { RmskinFiles.forceRemove(dir) }
+        let skins = dir.appendingPathComponent("Skins", isDirectory: true)
+        try FileManager.default.createDirectory(at: skins, withIntermediateDirectories: true)
+
+        let pngBytes = Data([
+            0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
+            0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52,
+            0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+            0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4,
+            0x89, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x44, 0x41,
+            0x54, 0x78, 0x9C, 0x63, 0xF8, 0xCF, 0xC0, 0xF0,
+            0x1F, 0x00, 0x05, 0x00, 0x01, 0xFF, 0x89, 0x99,
+            0x3D, 0x1D, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45,
+            0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+        ])
+
+        let packageFiles: [(String, Data)] = [
+            ("RMSKIN.ini", utf8("""
+            [rmskin]
+            Name=DualSuite
+            Author=Deskset
+            Version=1.0
+            MinimumRainmeter=4.5.0
+            MinimumDeskset=9.9.0
+            Load=DualSuite\\Clock\\Small.ini
+            VariableFiles=DualSuite\\@Resources\\Vars.inc
+            """)),
+            ("Skins/DualSuite/@Resources/Vars.inc", utf8("[Variables]\nGreeting=ORIGINAL\nAccent=255,107,44,255\n")),
+            ("Skins/DualSuite/@Resources/Sub/Extra.inc", utf8("[Variables]\nSubTag=NESTED_OK\n")),
+            ("Skins/DualSuite/@Resources/Images/Badge.png", pngBytes),
+            ("Skins/DualSuite/Clock/Small.ini", utf8("""
+            [Rainmeter]
+            Update=1000
+            @Include=..\\@Resources\\Vars.inc
+            @Include2=#@#Sub\\extra.inc
+
+            [MeterIcon]
+            Meter=Image
+            ImageName=#@#Images\\BADGE.PNG
+            X=0
+            Y=0
+            W=16
+            H=16
+
+            [MeterText]
+            Meter=String
+            X=20
+            Y=0
+            Text=SMALL:#Greeting#:#SubTag#
+            """)),
+            ("Skins/DualSuite/Clock/Large.ini", utf8("""
+            [Rainmeter]
+            Update=1000
+            @Include=#@#VARS.INC
+            @Include2=#@#Sub\\Extra.inc
+
+            [MeterText]
+            Meter=String
+            X=0
+            Y=0
+            Text=LARGE:#Greeting#:#SubTag#
+            """)),
+        ]
+
+        let pkgURL = try makePackage(packageFiles, in: dir, name: "DualSuite.rmskin")
+
+        // 1. Inspect sees MinimumDeskset warning, both variants, and cleaning up an inspect cancels without touching Skins/.
+        let inspection = try RmskinPackage.inspect(pkgURL)
+        t.check(inspection.warnings.contains { $0.contains("9.9.0") || $0.lowercased().contains("deskset") },
+                "MinimumDeskset newer version emits warning")
+        t.equal(inspection.rootConfigs, ["DualSuite"])
+        inspection.cleanup()
+        t.check(!FileManager.default.fileExists(atPath: skins.appendingPathComponent("DualSuite").path),
+                "Canceling after inspect leaves skins directory untouched")
+
+        // 2. Fresh install extracts both variants & shared @Resources and loads both via relative/case-insensitive paths.
+        let installed = try RmskinInstaller.install(packageURL: pkgURL, skinsDirectory: skins)
+        t.equal(installed.skinToLoadConfig, "DualSuite\\Clock")
+        t.equal(installed.skinToLoadFile, "Small.ini")
+
+        let smallURL = skins.appendingPathComponent("DualSuite/Clock/Small.ini")
+        let largeURL = skins.appendingPathComponent("DualSuite/Clock/Large.ini")
+        let varsURL = skins.appendingPathComponent("DualSuite/@Resources/Vars.inc")
+
+        let smallSkin = Skin(config: "DualSuite\\Clock", fileURL: smallURL, skinsDirectory: skins, system: FakeSystem(), host: nil)
+        try smallSkin.load()
+        smallSkin.update()
+        t.equal((smallSkin.meter(named: "MeterText") as? StringMeter)?.text, "SMALL:ORIGINAL:NESTED_OK")
+        t.check(FileManager.default.fileExists(atPath: (smallSkin.meter(named: "MeterIcon") as? ImageMeter)?.imagePath ?? ""),
+                "Case-insensitive BADGE.PNG resolved to Badge.png")
+
+        let largeSkin = Skin(config: "DualSuite\\Clock", fileURL: largeURL, skinsDirectory: skins, system: FakeSystem(), host: nil)
+        try largeSkin.load()
+        largeSkin.update()
+        t.equal((largeSkin.meter(named: "MeterText") as? StringMeter)?.text, "LARGE:ORIGINAL:NESTED_OK")
+
+        // 3. Edit shared variable & refresh -> both variants see refreshed value.
+        try "[Variables]\nGreeting=USER_CUSTOM\nAccent=255,107,44,255\n".write(to: varsURL, atomically: true, encoding: .utf8)
+        let refreshedSmall = Skin(config: "DualSuite\\Clock", fileURL: smallURL, skinsDirectory: skins, system: FakeSystem(), host: nil)
+        try refreshedSmall.load()
+        refreshedSmall.update()
+        t.equal((refreshedSmall.meter(named: "MeterText") as? StringMeter)?.text, "SMALL:USER_CUSTOM:NESTED_OK")
+
+        // 4. Conflict / reinstall preserves user's VariableFiles value and creates backup.
+        let backup = dir.appendingPathComponent("Backup", isDirectory: true)
+        let upgradeResult = try RmskinInstaller.install(packageURL: pkgURL, skinsDirectory: skins, backupDirectory: backup)
+        t.check(!upgradeResult.backupLocations.isEmpty, "Reinstall backs up conflicting root config")
+        let postUpgradeVars = try String(contentsOf: varsURL, encoding: .utf8)
+        t.check(postUpgradeVars.contains("Greeting=USER_CUSTOM"), "VariableFiles preserved user Greeting across reinstall")
+    }
 }
