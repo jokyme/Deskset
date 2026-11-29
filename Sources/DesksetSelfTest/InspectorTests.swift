@@ -179,4 +179,70 @@ func runInspectorTests(_ t: TestRunner) {
         t.equal(SkinInspection.referencedVariables(in: "[#Color[#Index]]"), [])
         t.equal(SkinInspection.referencedVariables(in: "100%#"), [])
     }
+
+    t.suite("Inspector: nested include source locations, relative paths, BOM and case-insensitive lookup") {
+        let clockIni = """
+        [Rainmeter]
+        Update=1000
+        @Include=#@#time.inc
+
+        [Variables]
+        Title=MainClock
+
+        [MeterClock]
+        Meter=String
+        X=10
+        Y=10
+        Text=#Title#
+        """
+        // Place [ScriptTime] header on line 11 and Measure=Script on line 12 inside @Resources/time.inc
+        let timeInc = """
+        ; line 1
+        ; line 2
+        ; line 3
+        ; line 4
+        ; line 5
+        ; line 6
+        ; line 7
+        ; line 8
+        ; line 9
+        ; line 10
+        [ScriptTime]
+        Measure=Script
+        ScriptFile=#@#calc.lua
+        @Include2=..\\@Resources\\Sub\\OVERRIDE.INC
+        """
+        // UTF-8 BOM + CRLF in nested include overriding an option and adding a new section
+        let overrideInc = "\u{FEFF}[ScriptTime]\r\nUpdateDivider=5\r\n\r\n[MeterClock]\r\nFontSize=24\r\n"
+
+        let (skin, _) = try makeSkin(t, clockIni, files: [
+            "Root/@Resources/TIME.INC": timeInc,
+            "Root/@Resources/Sub/override.inc": overrideInc,
+            "Root/@Resources/calc.lua": "function Update() return 1 end\n",
+        ])
+
+        let main = skin.fileURL.standardizedFileURL
+        // Section & option in included file keep exact 1-based line numbers and resolved file URL (not main Clock.ini)
+        let scriptSectionLoc = skin.sources.location(section: "ScriptTime")
+        t.equal(scriptSectionLoc?.file.lastPathComponent.lowercased(), "time.inc")
+        t.equal(scriptSectionLoc?.line, 11)
+
+        let scriptMeasureLoc = skin.sources.location(section: "ScriptTime", key: "Measure")
+        t.equal(scriptMeasureLoc?.file.lastPathComponent.lowercased(), "time.inc")
+        t.equal(scriptMeasureLoc?.line, 12)
+        t.check(!(scriptMeasureLoc?.file.path.contains("/../") ?? true), "normalized URL has no .. segments")
+
+        // Nested relative include with UTF-8 BOM + CRLF tracks exact file and 1-based line numbers
+        let dividerLoc = skin.sources.location(section: "ScriptTime", key: "UpdateDivider")
+        t.equal(dividerLoc?.file.lastPathComponent.lowercased(), "override.inc")
+        t.equal(dividerLoc?.line, 2)
+        t.check(!(dividerLoc?.file.path.contains("/../") ?? true), "nested relative include URL is normalized")
+
+        // Main file owns [MeterClock] header (line 8) and Text (line 12); nested include owns FontSize (line 5)
+        t.equal(skin.sources.location(section: "MeterClock"), IniSourceLocation(file: main, line: 8))
+        t.equal(skin.sources.location(section: "MeterClock", key: "Text"), IniSourceLocation(file: main, line: 12))
+        let fontSizeLoc = skin.sources.location(section: "MeterClock", key: "FontSize")
+        t.equal(fontSizeLoc?.file.lastPathComponent.lowercased(), "override.inc")
+        t.equal(fontSizeLoc?.line, 5)
+    }
 }
