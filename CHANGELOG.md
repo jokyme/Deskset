@@ -2,6 +2,34 @@
 
 [简体中文](CHANGELOG.zh-CN.md)
 
+## 1.3.0
+
+This release extracts Deskset's Rainmeter rendering pipeline into the reusable `DesksetRender` SwiftPM library, isolates pre-release preview builds from stable releases, expands automated compatibility coverage across nested includes and `.rmskin` packages, and verifies standalone release boundaries in CI.
+
+### Added
+
+- **Reusable `DesksetRender` library.** Extracted the AppKit Rainmeter skin session, drawing, mountable canvas view, and deterministic bitmap rendering pipeline into the `DesksetRender` SwiftPM library product, consumed directly by the `Deskset` app and verified with an independent SwiftPM consumer test (`scripts/test-render-consumer.sh`).
+- **Isolated preview release channel.** Added release-channel classification (`scripts/release-channel.sh`) and workflow guards so pre-release tags (`-beta`, `-rc`) publish exclusively as GitHub pre-releases without modifying stable `README` download links, website release metadata, or Homebrew cask versions.
+- **Standalone artifact verification.** Added `scripts/verify-standalone-boundaries.sh` to validate SwiftPM products, zero external dependencies, `Info.plist` document and UTI declarations, and `Deskset.app` bundle layout across `arm64` and `x86_64` CI builds.
+
+### Changed and improved
+
+- **Expanded Rainmeter compatibility corpus.** Added a 12-fixture compatibility test suite (`TestSkins/CompatCorpus/`) covering clocks, string formatting, local images, progress bars, overlapping coordinates, nested `@Include` chains, variable precedence, `#@#` resource paths, update cadence, refresh behavior, interactive actions, and multi-variant `.rmskin` packages.
+- **Verified source locations across nested includes.** Expanded `SkinFileLoader` and inspector self-tests to confirm accurate file paths and 1-based line numbers for sections and options loaded from nested `@Include` files.
+
+### Known limitations
+
+- Windows-only plugin DLLs and Windows programs launched by skins cannot run on macOS; `Manage → Game mode`, command-line `[!Launch][!Bang]...` arguments, and `#SETTINGSPATH#Crashes\` automatic crash dumps remain unimplemented.
+- Hardware sensor readings vary by Mac model and remain close approximations, and Windows fonts are replaced by similar Mac fonts.
+- Skin Studio and compatibility notes remain in English; UI strings across all 38 languages have not yet been reviewed by native speakers on Weblate.
+- Packages created with Skin Packager and detailed Windows parity edge cases remain pending comparison on a Windows desktop.
+
+### Upgrading
+
+- Your skins, saved layouts, and settings are preserved when upgrading from 1.2.0 or earlier. Choose **Update** in the update notice or **Check for Updates…** in the Deskset menu, run `brew upgrade --cask deskset` if installed with Homebrew, or download the disk image for your Mac. Still supports macOS 13 and later on Apple silicon and Intel Macs.
+
+[Full changelog](https://github.com/jokyme/Deskset/compare/v1.2.0...v1.3.0)
+
 ## 1.2.0
 
 This release introduces a redesigned Widget Library with live skin previews, a refreshed app icon and menu bar popover, reorganized Settings, New Skin, and Skin Packager windows, and a Developer mode toggle for streamlined skin menus.

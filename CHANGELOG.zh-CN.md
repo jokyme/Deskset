@@ -2,6 +2,34 @@
 
 [English](CHANGELOG.md)
 
+## 1.3.0
+
+这一版将 Deskset 的 Rainmeter 渲染管线提取为可复用的 `DesksetRender` SwiftPM 库，隔离了预览版与稳定版发布通道，补齐了嵌套 `@Include` 与 `.rmskin` 兼容性测试套件，并在 CI 中新增独立发行物边界校验。
+
+### 新增
+
+- **可复用的 `DesksetRender` 库。** 将 AppKit 侧的 Rainmeter 皮肤会话、绘制、可挂载视图与确定性位图渲染提取为 `DesksetRender` SwiftPM 库产品，由 `Deskset` 应用自身直接消费，并通过独立 SwiftPM 消费方测试脚本（`scripts/test-render-consumer.sh`）验证。
+- **独立的预览发布通道。** 新增发布通道判定（`scripts/release-channel.sh`）与工作流保护，确保 `-beta`、`-rc` 预发布标签仅作为 GitHub Pre-release 发布，不会改写稳定版 `README` 下载链接、官网稳定版元数据或 Homebrew Cask 版本。
+- **独立发行物边界校验。** 新增 `scripts/verify-standalone-boundaries.sh`，在 `arm64` 与 `x86_64` CI 构建中校验 SwiftPM 导出产品、零外部依赖、`Info.plist` 文档／UTI 声明以及 `Deskset.app` 包内资源结构。
+
+### 变更与改进
+
+- **扩展 Rainmeter 兼容性样例集。** 新增 12 组固定兼容性样例（`TestSkins/CompatCorpus/`），覆盖时钟、文本格式化、本地图片、进度条、重叠坐标、嵌套 `@Include`、变量覆盖、`#@#` 资源路径、更新节拍、刷新状态、交互动作与多变体 `.rmskin` 包。
+- **验证跨 include 源码定位。** 扩展 `SkinFileLoader` 与检查器自测，确认从嵌套 `@Include` 文件加载的节与选项均能准确报告源文件路径及 1 起算行号。
+
+### 已知限制
+
+- 仅限 Windows 的插件 DLL 与 Windows 可执行程序仍无法在 macOS 上运行；`Manage → Game mode`、命令行 `[!Launch][!Bang]...` 参数及 `#SETTINGSPATH#Crashes\` 自动崩溃转储暂未实现。
+- 硬件传感器读数因 Mac 机型而异且为近似值，Windows 字体会替换为相近的 Mac 字体。
+- Skin Studio 与兼容性提示目前仍为英文；全部 38 种语言中的界面文案尚待母语者在 Weblate 上审校。
+- 打包器生成的 `.rmskin` 包及细节边缘情况尚待在 Windows 桌面上与 Rainmeter 进行实际对照。
+
+### 升级说明
+
+- 从 1.2.0 及更早版本升级会完整保留原有皮肤、布局与设置。在更新提示中点击 **Update**，或在 Deskset 菜单中选择 **Check for Updates…**；若通过 Homebrew 安装可执行 `brew upgrade --cask deskset`，也可以直接下载对应你 Mac 架构的 `.dmg` 安装包。依然支持 macOS 13 及以上的 Apple 芯片和 Intel Mac。
+
+[查看此版本的全部改动](https://github.com/jokyme/Deskset/compare/v1.2.0...v1.3.0)
+
 ## 1.2.0
 
 这一版带来支持实时皮肤预览的全新「组件库」、焕新的应用图标与菜单栏快捷面板、重构后的设置／新建皮肤／皮肤打包器界面，以及用于精简皮肤右键菜单的「开发者模式」开关。
