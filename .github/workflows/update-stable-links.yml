@@ -1,0 +1,65 @@
+name: Update stable README links
+
+# Updates download links in README.md and README.zh-CN.md only after a stable
+# (non-draft, non-prerelease) GitHub release is published, keeping preview tags
+# and unpublished drafts completely isolated from stable download links.
+
+on:
+  release:
+    types: [published, released]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Stable release tag to link in README (e.g. v1.3.0)"
+        required: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-stable-readme-links
+  cancel-in-progress: false
+
+jobs:
+  update-readme:
+    name: Update README download links
+    if: >-
+      github.repository == 'jokyme/Deskset' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event.release.draft == false &&
+       github.event.release.prerelease == false &&
+       !contains(github.event.release.tag_name, '-')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Verify stable release tag
+        id: channel
+        env:
+          TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.event.release.tag_name }}
+          IS_DRAFT: ${{ github.event_name == 'workflow_dispatch' && 'false' || github.event.release.draft }}
+          IS_PRERELEASE: ${{ github.event_name == 'workflow_dispatch' && 'false' || github.event.release.prerelease }}
+        run: |
+          bash scripts/release-channel.sh --check-publish-event "$IS_DRAFT" "$IS_PRERELEASE" "$TAG" >> "$GITHUB_OUTPUT"
+
+      - name: Update download links in README
+        if: steps.channel.outputs.eligible_for_stable_publish == 'true'
+        env:
+          TAG: ${{ steps.channel.outputs.tag }}
+          VERSION: ${{ steps.channel.outputs.version }}
+        run: |
+          sed -i -E \
+            -e "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?/Deskset-[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?-|releases/download/${TAG}/Deskset-${VERSION}-|g" \
+            -e "s|(\*\*Deskset-)[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?(-arm64\.dmg\*\*)|\1${VERSION}\3|g" \
+            -e "s|(\*\*Deskset-)[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?(-x86_64\.dmg\*\*)|\1${VERSION}\3|g" \
+            README.md README.zh-CN.md
+          if ! git diff --quiet README.md README.zh-CN.md; then
+            git config user.name "joky"
+            git config user.email "524510745@qq.com"
+            git add README.md README.zh-CN.md
+            git commit -m "docs: update README download links for ${TAG}"
+            git push origin HEAD:main
+          fi

@@ -36,6 +36,9 @@ jobs:
       - name: Localization check
         run: swift scripts/localization.swift check
 
+      - name: Release channel check
+        run: bash scripts/test-release-channel.sh
+
       - name: Build Core self-tests
         run: swift build --product DesksetSelfTest
 
