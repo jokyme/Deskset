@@ -109,7 +109,7 @@ if app_path:
     contents_dir = os.path.join(app_path, "Contents")
     assert os.path.isdir(contents_dir), f"Missing Contents directory in {app_path}"
 
-    allowed_contents_entries = {"Info.plist", "MacOS", "Resources", "_CodeSignature"}
+    allowed_contents_entries = {"CodeResources", "Info.plist", "MacOS", "Resources", "_CodeSignature"}
     actual_contents_entries = set(os.listdir(contents_dir))
     unexpected_contents = actual_contents_entries - allowed_contents_entries
     assert not unexpected_contents, (

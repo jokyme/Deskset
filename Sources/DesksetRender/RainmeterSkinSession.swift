@@ -80,11 +80,19 @@ public final class NullSystemDataSource: SystemDataSource {
     public func sysInfo(type: String, data: String) -> (number: Double, string: String?)? { nil }
 }
 
-/// Flipped NSView hosting a `LayerContentProvider` for standalone Rainmeter skin presentation.
+/// Flipped NSView hosting a `LayerContentProvider` for standalone Rainmeter skin presentation
+/// and forwarding pointer/mouse interactions to its attached `RainmeterSkinSession`.
 @MainActor
 public final class RainmeterSkinCanvasView: NSView {
     public override var isFlipped: Bool { true }
     fileprivate var contentProvider: LayerContentProvider?
+    public weak var session: RainmeterSkinSession?
+    /// Invoked on right-click when the skin does not consume the event with a Rainmeter right-mouse action.
+    public var onContextMenu: ((NSEvent) -> Void)?
+
+    private var trackingArea: NSTrackingArea?
+    private var leftPressOwnedBySkin = false
+    private var rightPressHandledBySkin = false
 
     public override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -97,6 +105,180 @@ public final class RainmeterSkinCanvasView: NSView {
 
     public var presentedFrameCount: Int {
         contentProvider?.presentedCount ?? 0
+    }
+
+    public override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    public override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        if let existing = trackingArea {
+            removeTrackingArea(existing)
+        }
+        let area = NSTrackingArea(
+            rect: bounds,
+            options: [.mouseEnteredAndExited, .mouseMoved, .activeAlways, .inVisibleRect],
+            owner: self,
+            userInfo: nil
+        )
+        addTrackingArea(area)
+        trackingArea = area
+    }
+
+    /// Maps an `NSEvent` window location into the mounted session's current zoomed skin point space,
+    /// accounting cleanly for any host aspect scaling of the canvas view.
+    public func skinPoint(for event: NSEvent) -> CGPoint {
+        let local = convert(event.locationInWindow, from: nil)
+        guard let session, bounds.width > 0, bounds.height > 0 else { return local }
+        let size = session.currentSize
+        guard size.width > 0, size.height > 0 else { return local }
+        return CGPoint(
+            x: local.x * (size.width / bounds.width),
+            y: local.y * (size.height / bounds.height)
+        )
+    }
+
+    public override func mouseDown(with event: NSEvent) {
+        guard let session, !session.isClosed else {
+            super.mouseDown(with: event)
+            return
+        }
+        if event.modifierFlags.contains(.control) {
+            leftPressOwnedBySkin = false
+            if let onContextMenu {
+                onContextMenu(event)
+            } else {
+                super.mouseDown(with: event)
+            }
+            return
+        }
+        let point = skinPoint(for: event)
+        let wantsClick = session.wantsLeftClick(at: point)
+        let handled = session.handleMouseDown(at: point, button: .left, clickCount: event.clickCount)
+        leftPressOwnedBySkin = wantsClick || handled
+        if !leftPressOwnedBySkin {
+            super.mouseDown(with: event)
+        }
+    }
+
+    public override func mouseDragged(with event: NSEvent) {
+        guard let session, !session.isClosed else {
+            super.mouseDragged(with: event)
+            return
+        }
+        let point = skinPoint(for: event)
+        session.handleMouseDragged(to: point)
+        if !leftPressOwnedBySkin {
+            super.mouseDragged(with: event)
+        }
+    }
+
+    public override func mouseUp(with event: NSEvent) {
+        let owned = leftPressOwnedBySkin
+        leftPressOwnedBySkin = false
+        guard let session, !session.isClosed else {
+            super.mouseUp(with: event)
+            return
+        }
+        let point = skinPoint(for: event)
+        _ = session.handleMouseUp(at: point, button: .left)
+        if !owned {
+            super.mouseUp(with: event)
+        }
+    }
+
+    public override func rightMouseDown(with event: NSEvent) {
+        rightPressHandledBySkin = false
+        guard let session, !session.isClosed else {
+            super.rightMouseDown(with: event)
+            return
+        }
+        if event.modifierFlags.contains(.control) {
+            if let onContextMenu {
+                onContextMenu(event)
+            } else {
+                super.rightMouseDown(with: event)
+            }
+            return
+        }
+        let point = skinPoint(for: event)
+        let hasRightAction = session.hasMouseAction(.rightDown, at: point)
+            || session.hasMouseAction(.rightUp, at: point)
+            || session.hasMouseAction(.rightDoubleClick, at: point)
+        if hasRightAction {
+            rightPressHandledBySkin = session.handleMouseDown(at: point, button: .right, clickCount: event.clickCount) || true
+        } else if let onContextMenu {
+            onContextMenu(event)
+        } else {
+            super.rightMouseDown(with: event)
+        }
+    }
+
+    public override func rightMouseUp(with event: NSEvent) {
+        let handledDown = rightPressHandledBySkin
+        rightPressHandledBySkin = false
+        guard let session, !session.isClosed else {
+            super.rightMouseUp(with: event)
+            return
+        }
+        if handledDown {
+            let point = skinPoint(for: event)
+            _ = session.handleMouseUp(at: point, button: .right)
+        } else {
+            super.rightMouseUp(with: event)
+        }
+    }
+
+    public override func otherMouseDown(with event: NSEvent) {
+        guard let session, !session.isClosed, let button = Self.otherButton(for: event) else {
+            super.otherMouseDown(with: event)
+            return
+        }
+        let point = skinPoint(for: event)
+        if !session.handleMouseDown(at: point, button: button, clickCount: event.clickCount) {
+            super.otherMouseDown(with: event)
+        }
+    }
+
+    public override func otherMouseUp(with event: NSEvent) {
+        guard let session, !session.isClosed, let button = Self.otherButton(for: event) else {
+            super.otherMouseUp(with: event)
+            return
+        }
+        let point = skinPoint(for: event)
+        if !session.handleMouseUp(at: point, button: button) {
+            super.otherMouseUp(with: event)
+        }
+    }
+
+    public override func mouseMoved(with event: NSEvent) {
+        guard let session, !session.isClosed else { return }
+        session.handleMouseMoved(to: skinPoint(for: event))
+    }
+
+    public override func mouseExited(with event: NSEvent) {
+        guard let session, !session.isClosed else { return }
+        session.handleMouseExited()
+    }
+
+    public override func scrollWheel(with event: NSEvent) {
+        guard let session, !session.isClosed else {
+            super.scrollWheel(with: event)
+            return
+        }
+        if !session.handleScroll(at: skinPoint(for: event), deltaY: event.scrollingDeltaY, deltaX: event.scrollingDeltaX) {
+            super.scrollWheel(with: event)
+        }
+    }
+
+    private static func otherButton(for event: NSEvent) -> MouseButton? {
+        switch event.buttonNumber {
+        case 2: return .middle
+        case 3: return .x1
+        case 4: return .x2
+        default: return nil
+        }
     }
 }
 
@@ -215,15 +397,166 @@ public final class RainmeterSkinSession: SkinHost, SkinImageQueries {
     /// Creates or returns a lightweight layer-backed NSView using `LayerContentProvider`.
     @MainActor
     public func mountView() -> RainmeterSkinCanvasView {
-        if let existing = mountedView { return existing }
+        if let existing = mountedView {
+            existing.session = self
+            return existing
+        }
         let size = currentSize
         let view = RainmeterSkinCanvasView(frame: NSRect(origin: .zero, size: size))
+        view.session = self
         view.contentProvider?.setScale(scale)
         view.contentProvider?.setVisible(true)
         mountedView = view
         mountedProvider = view.contentProvider
         presentFrame()
         return view
+    }
+
+    // MARK: - Shared Rainmeter Mouse Input
+
+    private func logicalSkinPoint(from point: CGPoint) -> (x: Double, y: Double) {
+        let zoom = max(0.01, skin.effectiveZoomFactor)
+        return (Double(point.x) / zoom, Double(point.y) / zoom)
+    }
+
+    /// True when a meter or `[Rainmeter]` handles the given mouse action at `point` (in current zoomed skin points).
+    public func hasMouseAction(_ kind: MouseEventKind, at point: CGPoint) -> Bool {
+        guard !isClosed else { return false }
+        let (x, y) = logicalSkinPoint(from: point)
+        return skin.hasAction(kind, x: x, y: y)
+    }
+
+    /// True when a left click at `point` targets a button or a Rainmeter left-click action rather than a plain drag area.
+    public func wantsLeftClick(at point: CGPoint) -> Bool {
+        guard !isClosed else { return false }
+        let (x, y) = logicalSkinPoint(from: point)
+        return skin.isOnButton(x: x, y: y)
+            || skin.hasAction(.leftDown, x: x, y: y)
+            || skin.hasAction(.leftUp, x: x, y: y)
+            || skin.hasAction(.leftDoubleClick, x: x, y: y)
+    }
+
+    /// Dispatches a mouse press (and double-click when applicable) through `DesksetCore.Skin` and presents any redraw.
+    @MainActor
+    @discardableResult
+    public func handleMouseDown(at point: CGPoint, button: MouseButton = .left, clickCount: Int = 1) -> Bool {
+        guard !isClosed else { return false }
+        let (x, y) = logicalSkinPoint(from: point)
+        let isDouble = clickCount >= 2 && clickCount % 2 == 0
+        skin.pointerEvent(.pressed(button, doubleClick: isDouble), x: x, y: y)
+        guard !isClosed else { return true }
+        let (downKind, doubleKind) = Self.downKinds(for: button)
+        var handled = false
+        if isDouble, let doubleKind, skin.hasAction(doubleKind, x: x, y: y) {
+            if skin.mouseEvent(doubleKind, x: x, y: y) { handled = true }
+            guard !isClosed else { return true }
+        }
+        if skin.mouseEvent(downKind, x: x, y: y) { handled = true }
+        if !isClosed {
+            _ = presentFrame()
+            if handled { delegate?.rainmeterSkinNeedsDisplay(self) }
+        }
+        return handled
+    }
+
+    /// Dispatches a mouse drag position to pointer observers (`Plugin=Mouse`).
+    @MainActor
+    public func handleMouseDragged(to point: CGPoint) {
+        guard !isClosed else { return }
+        let (x, y) = logicalSkinPoint(from: point)
+        skin.pointerEvent(.dragged, x: x, y: y)
+    }
+
+    /// Dispatches a mouse button release through `DesksetCore.Skin` and presents any redraw.
+    @MainActor
+    @discardableResult
+    public func handleMouseUp(at point: CGPoint, button: MouseButton = .left) -> Bool {
+        guard !isClosed else { return false }
+        let (x, y) = logicalSkinPoint(from: point)
+        skin.pointerEvent(.released(button), x: x, y: y)
+        guard !isClosed else { return true }
+        let handled = skin.mouseEvent(Self.upKind(for: button), x: x, y: y)
+        if !isClosed {
+            _ = presentFrame()
+            if handled { delegate?.rainmeterSkinNeedsDisplay(self) }
+        }
+        return handled
+    }
+
+    /// Dispatches pointer movement for `MouseOverAction` / `MouseLeaveAction` and button hover state.
+    @MainActor
+    public func handleMouseMoved(to point: CGPoint) {
+        guard !isClosed else { return }
+        let (x, y) = logicalSkinPoint(from: point)
+        skin.pointerEvent(.moved, x: x, y: y)
+        guard !isClosed else { return }
+        skin.mouseMoved(x: x, y: y)
+        if !isClosed {
+            _ = presentFrame()
+        }
+    }
+
+    /// Clears hover state and runs `MouseLeaveAction` when the pointer leaves the skin view.
+    @MainActor
+    public func handleMouseExited() {
+        guard !isClosed else { return }
+        skin.pointerEvent(.exited, x: -1, y: -1)
+        guard !isClosed else { return }
+        skin.mouseExited()
+        if !isClosed {
+            _ = presentFrame()
+        }
+    }
+
+    /// Dispatches scroll wheel notches to Rainmeter mouse scroll actions.
+    @MainActor
+    @discardableResult
+    public func handleScroll(at point: CGPoint, deltaY: CGFloat, deltaX: CGFloat = 0) -> Bool {
+        guard !isClosed else { return false }
+        let kind: MouseEventKind
+        if abs(deltaY) >= abs(deltaX), deltaY != 0 {
+            kind = deltaY > 0 ? .scrollUp : .scrollDown
+        } else if deltaX != 0 {
+            kind = deltaX > 0 ? .scrollLeft : .scrollRight
+        } else {
+            return false
+        }
+        let (x, y) = logicalSkinPoint(from: point)
+        skin.pointerEvent(.scrolled(kind), x: x, y: y)
+        guard !isClosed else { return true }
+        let handled = skin.mouseEvent(kind, x: x, y: y)
+        if !isClosed {
+            _ = presentFrame()
+            if handled { delegate?.rainmeterSkinNeedsDisplay(self) }
+        }
+        return handled
+    }
+
+    /// Cancels an active press (for example when a press transitions into a host window drag).
+    @MainActor
+    public func cancelMousePress() {
+        guard !isClosed else { return }
+        skin.cancelMousePress()
+    }
+
+    private static func downKinds(for button: MouseButton) -> (MouseEventKind, MouseEventKind?) {
+        switch button {
+        case .left: return (.leftDown, .leftDoubleClick)
+        case .right: return (.rightDown, .rightDoubleClick)
+        case .middle: return (.middleDown, .middleDoubleClick)
+        case .x1: return (.x1Down, .x1DoubleClick)
+        case .x2: return (.x2Down, .x2DoubleClick)
+        }
+    }
+
+    private static func upKind(for button: MouseButton) -> MouseEventKind {
+        switch button {
+        case .left: return .leftUp
+        case .right: return .rightUp
+        case .middle: return .middleUp
+        case .x1: return .x1Up
+        case .x2: return .x2Up
+        }
     }
 
     /// Renders and presents the current frame to the mounted `RainmeterSkinCanvasView`, if any.
