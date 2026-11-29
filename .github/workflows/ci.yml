@@ -39,6 +39,9 @@ jobs:
       - name: Release channel check
         run: bash scripts/test-release-channel.sh
 
+      - name: Standalone artifact boundary check
+        run: bash scripts/verify-standalone-boundaries.sh
+
       - name: Build Core self-tests
         run: swift build --product DesksetSelfTest
 
@@ -70,6 +73,9 @@ jobs:
 
       - name: App bundle
         run: bash scripts/build-app.sh --arch arm64
+
+      - name: Verify arm64 app bundle boundaries
+        run: bash scripts/verify-standalone-boundaries.sh --app build/arm64/Deskset.app
 
   # The next Xcode, before it reaches the macos-* images (Swift 6.4 changed SwiftPM's default build system, #61).
   # The image is a preview: a failure here is a heads-up, not one of main's required checks.
@@ -104,6 +110,9 @@ jobs:
 
       - name: App bundle
         run: bash scripts/build-app.sh --arch x86_64
+
+      - name: Verify x86_64 app bundle boundaries
+        run: bash scripts/verify-standalone-boundaries.sh --app build/x86_64/Deskset.app
 
       - name: App smoke self-tests
         run: |
