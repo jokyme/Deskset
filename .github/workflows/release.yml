@@ -59,9 +59,7 @@ jobs:
       - name: Version
         id: version
         run: |
-          VERSION="${RAW_VERSION#v}"
-          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$ ]] || { echo "Bad version: $RAW_VERSION"; exit 1; }
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          bash scripts/release-channel.sh "$RAW_VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Import the signing certificate
         if: env.HAS_SIGNING == 'true'
@@ -137,6 +135,13 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@v4
+
+      - name: Classify release channel
+        id: channel
+        run: |
+          bash scripts/release-channel.sh "${{ github.ref_name }}" >> "$GITHUB_OUTPUT"
+
       - uses: actions/download-artifact@v4
         with:
           path: dist
@@ -148,27 +153,11 @@ jobs:
       - name: Create the draft release
         env:
           GH_TOKEN: ${{ github.token }}
+          IS_PRERELEASE: ${{ steps.channel.outputs.is_prerelease }}
         run: |
-          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" \
-            --title "Deskset ${{ github.ref_name }}" --generate-notes --draft
-
-      - uses: actions/checkout@v4
-        with:
-          ref: main
-
-      - name: Update download links in README
-        run: |
-          TAG="${{ github.ref_name }}"
-          VERSION="${TAG#v}"
-          sed -i -E \
-            -e "s|releases/download/v[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?/Deskset-[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?-|releases/download/${TAG}/Deskset-${VERSION}-|g" \
-            -e "s|(\*\*Deskset-)[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?(-arm64\.dmg\*\*)|\1${VERSION}\3|g" \
-            -e "s|(\*\*Deskset-)[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?(-x86_64\.dmg\*\*)|\1${VERSION}\3|g" \
-            README.md README.zh-CN.md
-          if ! git diff --quiet README.md README.zh-CN.md; then
-            git config user.name "joky"
-            git config user.email "524510745@qq.com"
-            git add README.md README.zh-CN.md
-            git commit -m "docs: update README download links for ${TAG}"
-            git push origin HEAD:main
+          EXTRA_FLAGS=()
+          if [[ "$IS_PRERELEASE" == "true" ]]; then
+            EXTRA_FLAGS+=(--prerelease --latest=false)
           fi
+          gh release create "${{ github.ref_name }}" dist/* --repo "${{ github.repository }}" \
+            --title "Deskset ${{ github.ref_name }}" --generate-notes --draft "${EXTRA_FLAGS[@]}"
