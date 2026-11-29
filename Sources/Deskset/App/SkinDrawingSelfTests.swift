@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// A skin window's picture: drawn into a bitmap of its own (`SkinBitmapDrawing`), with pictures kept of the meters that
 /// did not change while the skin redraws often, by the skin's frame producer on its executor (`SkinFrameProducer`), and

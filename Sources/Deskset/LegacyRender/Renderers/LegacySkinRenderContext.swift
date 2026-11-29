@@ -3,6 +3,7 @@
 
 import CoreGraphics
 import DesksetCore
+import DesksetRender
 
 /// What measuring and drawing one skin keep from frame to frame (docs/skin-threading.md §4.3, §5.4):
 /// - its text layouts, used both by `textSize` while the skin lays out its meters and by the String meter's drawing,

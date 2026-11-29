@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The renderer's caches belong to one skin each (docs/skin-threading.md §4.3, phase 1): its text layouts, Rotator
 /// images and Histogram scratch space live in the skin's `SkinRenderContext`, which only the skin's owner touches, so

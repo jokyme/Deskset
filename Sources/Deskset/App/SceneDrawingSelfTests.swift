@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum SceneDrawingSelfTests {
     private struct Variant: CustomStringConvertible {

@@ -3,6 +3,7 @@
 
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// SF Symbols as images (`ImageName=sf:cpu.fill`, Deskset extension; the engine side is `MacSymbol`).
 ///

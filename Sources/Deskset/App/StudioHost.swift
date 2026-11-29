@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// A host whose skins run in the app on live data: the widgets on the desktop (`SkinRuntime`) and the Studio's own
 /// instance of the widget it edits (`StudioHost`). Their plugins read the shared services — sound, the player that is

@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Checks of the app ↔ engine integration (run with `Deskset --self-test`, suites "App: …"): focus / wake / cursor /
 /// tooltip / context-menu APIs of the engine, mouse semantics, forwarded and group bangs, deferred config changes,

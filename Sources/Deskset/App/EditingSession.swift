@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import os
+import DesksetRender
 
 /// What happened in an editing session, for the Studio window that shows it.
 enum SessionChange {

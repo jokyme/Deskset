@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The main-thread half of a running skin (docs/skin-threading.md §5.4): its window (`SkinPanel`, `SkinView`, the
 /// glass), fades, hover polling, placement, dragging, snapping and keeping on screen, and the skin's `AppState`. The

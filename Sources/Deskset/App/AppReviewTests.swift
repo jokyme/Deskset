@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import SystemConfiguration
+import DesksetRender
 
 /// Regression checks from the adversarial review of the app layer (run with `Deskset --self-test`, suites "App: …").
 /// Fixtures: TestSkins/App/Mouse, Once, Closer, Observer and Hostile.

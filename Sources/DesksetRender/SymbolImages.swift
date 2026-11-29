@@ -3,8 +3,9 @@ import DesksetCore
 import DesksetDraw
 
 /// The app's symbol rasterizer preserves AppKit's rendering and the image cache's sRGB bitmap format.
-struct AppSymbolRasterizer: SymbolRasterizing {
-    func render(_ symbol: MacSymbol) -> RasterizedSymbol? {
+public struct AppSymbolRasterizer: SymbolRasterizing {
+    public init() {}
+    public func render(_ symbol: MacSymbol) -> RasterizedSymbol? {
         SymbolImages.render(symbol).map { RasterizedSymbol(image: $0.image, pointSize: $0.pointSize) }
     }
 }
@@ -20,18 +21,18 @@ struct AppSymbolRasterizer: SymbolRasterizing {
 /// layer in its color from `MacSymbolColors` (the general options then work on those colors, as on a colored file).
 ///
 /// Any thread: each render makes its own `NSImage` and graphics context (`Images` renders a path once at a time).
-enum SymbolImages {
+extension SymbolImages {
     /// The symbol drawn at its density: the bitmap, and its size in points. Nil when macOS has no symbol of that name
     /// or the bitmap would be too large.
-    static func render(_ symbol: MacSymbol) -> (image: CGImage, pointSize: CGSize)? {
+    public static func render(_ symbol: MacSymbol) -> (image: CGImage, pointSize: CGSize)? {
         guard !symbol.name.isEmpty, let image = configuredImage(symbol) else { return nil }
         let natural = image.size
         guard natural.width > 0, natural.height > 0, natural.width.isFinite, natural.height.isFinite else { return nil }
         let points = CGSize(width: natural.width.rounded(.up), height: natural.height.rounded(.up))
         let density = CGFloat(symbol.density)
         let w = max(Int((points.width * density).rounded()), 1), h = max(Int((points.height * density).rounded()), 1)
-        guard w <= Images.maxDecodeSide * 2, h <= Images.maxDecodeSide * 2, w * h <= Images.maxDerivedPixels,
-              let ctx = Images.bitmapContext(width: w, height: h) else { return nil }
+        guard w <= DesksetDraw.Images.maxDecodeSide * 2, h <= DesksetDraw.Images.maxDecodeSide * 2, w * h <= DesksetDraw.Images.maxDerivedPixels,
+              let ctx = DesksetDraw.Images.bitmapContext(width: w, height: h) else { return nil }
         let draw = {
             NSGraphicsContext.saveGraphicsState()
             NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: false)
@@ -55,7 +56,7 @@ enum SymbolImages {
 
     /// The symbol for the editor's picture thumbnail: in the label color of the view it is shown in (its own colors for
     /// Multicolor), at 16 points. Main thread.
-    static func preview(_ symbol: MacSymbol) -> NSImage? {
+    package static func preview(_ symbol: MacSymbol) -> NSImage? {
         guard !symbol.name.isEmpty, let base = NSImage(systemSymbolName: symbol.name, accessibilityDescription: nil)
         else { return nil }
         var configuration = NSImage.SymbolConfiguration(pointSize: 16, weight: weight(symbol.style.weight))
@@ -84,9 +85,11 @@ enum SymbolImages {
     /// A palette's colors for AppKit, the last one repeated up to three: macOS gives the layers past the last color
     /// that color anyway, but a palette of one translucent color comes out with its alpha applied twice (0,0,0,153
     /// draws at alpha 92; measured on macOS 26), and two of it draw right.
-    static func paletteColors(_ colors: [RGBA]) -> [NSColor] {
+    package static func paletteColors(_ colors: [RGBA]) -> [NSColor] {
         guard let last = colors.last else { return [] }
-        return (colors + Array(repeating: last, count: max(MacSymbol.maxColors - colors.count, 0))).map(\.nsColor)
+        return (colors + Array(repeating: last, count: max(MacSymbol.maxColors - colors.count, 0))).map {
+            NSColor(srgbRed: $0.r / 255, green: $0.g / 255, blue: $0.b / 255, alpha: $0.a / 255)
+        }
     }
 
     /// Monochrome, and a palette without colors: the template drawing, made white.
@@ -95,7 +98,7 @@ enum SymbolImages {
     }
 
     /// Whether macOS has a symbol of that name (the editor asks before it says a picture is missing).
-    static func exists(_ name: String) -> Bool {
+    public static func exists(_ name: String) -> Bool {
         !name.isEmpty && NSImage(systemSymbolName: name, accessibilityDescription: nil) != nil
     }
 
@@ -118,7 +121,7 @@ enum SymbolImages {
         return base.withSymbolConfiguration(configuration)
     }
 
-    static func weight(_ weight: MacSymbol.Weight) -> NSFont.Weight {
+    package static func weight(_ weight: MacSymbol.Weight) -> NSFont.Weight {
         switch weight {
         case .ultralight: return .ultraLight
         case .thin: return .thin
@@ -130,22 +133,5 @@ enum SymbolImages {
         case .heavy: return .heavy
         case .black: return .black
         }
-    }
-
-    // MARK: Drawing
-
-    /// The path to draw `path` with into `ctx`, covering `drawn` points (nil: its own size): a file's path as it is; for
-    /// a symbol, the symbol rendered at the pixels it covers there — the context's device scale times how much it is
-    /// scaled up (`fit`: scaled uniformly to fit inside `drawn`, else the larger of the two scales), in steps of 1/8 so
-    /// a meter whose size animates reuses renders. ImageCrop and ImageRotate count: `drawn` covers the cropped, rotated
-    /// symbol.
-    static func drawingPath(_ path: String, options: ImageOptions, drawn: CGSize?, fit: Bool = false,
-                            in ctx: CGContext) -> String {
-        DesksetDraw.SymbolImages.drawingPath(path, options: options, drawn: drawn, fit: fit, in: ctx)
-    }
-
-    static func drawingPath(_ path: String, options: ImageOptions, drawn: CGSize?, fit: Bool = false,
-                            target: DrawTarget) -> String {
-        DesksetDraw.SymbolImages.drawingPath(path, options: options, drawn: drawn, fit: fit, target: target)
     }
 }

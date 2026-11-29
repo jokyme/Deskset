@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// App delegate: menu bar item, skin lifecycle, state, Manage window, skin installation, system events.
 final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {

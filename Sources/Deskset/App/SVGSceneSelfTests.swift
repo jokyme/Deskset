@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 enum SVGSceneSelfTests {
     static func run(_ t: AppTestRunner) {

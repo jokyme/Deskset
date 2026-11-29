@@ -2,7 +2,7 @@ import CoreGraphics
 import DesksetCore
 
 /// Symbol paths at the density of their target, using the shared image cache for natural sizes.
-package enum SymbolImages {
+public enum SymbolImages {
     /// The path to draw `path` with into `ctx`, covering `drawn` points (nil: its own size): a file's path as it is; for
     /// a symbol, the symbol rendered at the pixels it covers there — the context's device scale times how much it is
     /// scaled up (`fit`: scaled uniformly to fit inside `drawn`, else the larger of the two scales), in steps of 1/8 so

@@ -2,6 +2,7 @@ import AppKit
 import CoreText
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum DrawFontSelfTests {
     static func run(_ t: AppTestRunner) {

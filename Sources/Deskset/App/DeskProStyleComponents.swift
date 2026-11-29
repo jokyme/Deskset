@@ -2,6 +2,7 @@ import AppKit
 import DesksetCore
 import DesksetDraw
 import SwiftUI
+import DesksetRender
 
 /// Shared Deskset Pro visual tokens and reusable SwiftUI building blocks for Deskset's macOS 13+ windows.
 enum DeskProPalette {

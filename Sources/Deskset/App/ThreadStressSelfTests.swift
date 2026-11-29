@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The "threads" stress suite (docs/skin-threading.md §10, phase 1): every skin of TestSkins and DefaultSkins loads,
 /// updates and draws on a thread of its own, all at once, as skins will once they leave the main thread (phases 2

@@ -3,6 +3,7 @@
 
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// CoreGraphics side of the Shape meter: turns `ShapeItem`s into CGPaths once per meter revision (Combine via
 /// CGPath boolean operations, strokes via `ShapeStrokePlan`) and paints them.

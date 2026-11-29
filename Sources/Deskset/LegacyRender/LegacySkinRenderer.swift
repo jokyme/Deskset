@@ -18,6 +18,7 @@
 
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// Draws a skin into the current (flipped, top-left origin) graphics context.
 enum LegacySkinRenderer {

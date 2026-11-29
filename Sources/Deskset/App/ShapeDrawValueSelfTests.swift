@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum ShapeDrawValueSelfTests {
     private static let canvasWidth = 200, canvasHeight = 150

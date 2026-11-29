@@ -1,5 +1,6 @@
 import AppKit
 import DesksetCore
+import DesksetRender
 
 /// The half of a running skin that owns the `Skin` (docs/skin-threading.md §5.4): it is the skin's `SkinHost`, runs its
 /// update clock, pause and wake, draws its frames (`frames`), handles the messages sent to it (`send`), publishes what

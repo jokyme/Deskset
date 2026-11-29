@@ -2,6 +2,7 @@ import AppKit
 import CoreText
 import DesksetCore
 import ImageIO
+import DesksetRender
 
 /// `Images` and `Fonts` are shared by every skin, and skins are to measure and draw on threads of their own
 /// (docs/skin-threading.md §4.4, phase 1). These suites use them from several dedicated threads at once, released

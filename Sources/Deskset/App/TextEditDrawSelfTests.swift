@@ -1,6 +1,7 @@
 import AppKit
 import DesksetCore
 import DesksetDraw
+import DesksetRender
 
 enum TextEditDrawSelfTests {
     static func run(_ t: AppTestRunner) {

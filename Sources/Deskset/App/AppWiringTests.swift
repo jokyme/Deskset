@@ -3,6 +3,7 @@ import CoreAudio
 import CoreText
 import ImageIO
 import DesksetCore
+import DesksetRender
 
 /// Checks of the app wiring around the compatibility round: Info.plist, installing ZIPs and folders, font folders,
 /// FileView icons, audio capture pausing, Lua FadeWindow, permission notes (added, and taken back once granted).
