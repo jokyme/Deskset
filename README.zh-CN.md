@@ -8,7 +8,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-lightgrey)
 ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple%20silicon%20%7C%20Intel-lightgrey)
 
-[English](README.md) · [更新日志](CHANGELOG.zh-CN.md) · [讨论区](https://github.com/jokyme/Deskset/discussions) · [下载 (Apple 芯片)](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.dmg) · [下载 (Intel)](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.dmg)
+[English](README.md) · [更新日志](CHANGELOG.zh-CN.md) · [讨论区](https://github.com/jokyme/Deskset/discussions) · [下载 (Releases)](https://github.com/jokyme/Deskset/releases) · [官网](https://ideskset.com)
 
 ![Deskset 自带示例皮肤的深色与浅色主题](docs/images/example-skins.jpg)
 
@@ -46,25 +46,26 @@ Deskset 在 Mac 桌面上放置实时更新的小组件：时钟、日历、天�
 
 ## 安装
 
+### 下载官方预编译版（推荐）
+
+[GitHub Releases](https://github.com/jokyme/Deskset/releases) 与 [ideskset.com](https://ideskset.com) 提供的官方预编译版为统一的通用安装包 `Deskset.app`（同时支持 Apple 芯片与 Intel，要求 macOS 14+），由版权所有者基于双重许可发布：
+
+- **永久免费的 Rainmeter 皮肤引擎**：基于本仓库共享的 `DesksetCore` / `DesksetDraw` / `DesksetRender` 核心，直接导入并运行 `.rmskin` / `.ini` 皮肤；
+- **现代桌面生态与 Pro 功能**：内置基于 React 的小组件引擎、组件商店与插件扩展、灵动岛、负一屏以及可选的 **Deskset Pro** 商业功能（适用官方许可协议）。
+
 通过 [Homebrew](https://brew.sh) 安装：
 
 ```bash
 brew install --cask jokyme/tap/deskset
 ```
 
-也可以手动下载磁盘映像安装（在 [Releases](../../releases) 页面查看所有版本）：
+也可以在 [Releases](https://github.com/jokyme/Deskset/releases) 页面下载通用 `.dmg` 安装包，打开后将 **Deskset.app** 拖入「应用程序」。如果你是从早期开源版 `Deskset.app` 覆盖升级，原有 `~/Library/Application Support/Deskset` 中的皮肤与布局不会被删除，打开新版后可一键无损导入。
 
-1. 下载适合你的 Mac 的最新版本：
-   - [**Deskset-1.3.0-arm64.dmg**](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.dmg)（[`.zip`](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.zip)）：Apple 芯片（M1 及以后）的 Mac；
-   - [**Deskset-1.3.0-x86_64.dmg**](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.dmg)（[`.zip`](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.zip)）：Intel 芯片的 Mac。
-2. 打开磁盘映像，把 **Deskset** 拖进「应用程序」，再从「应用程序」打开。也可以打开磁盘映像中的 Deskset，点击
-   **Install to Applications**。首次安装时若 `/Applications` 不可写，会使用 `~/Applications`。
-   如果没有出现安装提示，请按上述拖拽方式安装。
+### 纯 Rainmeter 开源版（自行编译）
 
-Deskset 常驻菜单栏，没有 Dock 图标。如果菜单栏图标被隐藏了（macOS 允许隐藏菜单栏项目），从「应用程序」里再次打开 Deskset，
-会弹出「Manage Skins」窗口。
+本仓库后续不再单独发布纯 Rainmeter 版本的预编译二进制包。源码依然以 **GNU GPL v3** 开源并持续维护共享核心；如果你只需要无沙盒限制、仅运行 Rainmeter 皮肤的纯开源版本，请直接按下方 [从源码构建](#从源码构建) 编译。
 
-### 检查更新与升级
+### 检查更新与升级（源码编译版）
 
 在 Deskset 菜单或 **Settings… ▸ General** 中点击 **Check for Updates…**。默认每天自动检查一次公开发布的新版，
 可以在 General 设置中关闭自动检查，改为手动检查。离线或无法连接 GitHub 时，自动检查不会弹出错误提示。
@@ -145,8 +146,9 @@ open build/Deskset.app
 
 Copyright © 2026 jokyme.
 
-Deskset 是自由软件，采用 [GNU 通用公共许可证 v3](LICENSE)。`DefaultSkins` 里的示例皮肤采用 MIT 许可，可以在它们的基础上制作
-自己的皮肤。第三方代码见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+本仓库的开源代码是自由软件，采用 [GNU 通用公共许可证 v3](LICENSE)。`DefaultSkins` 里的示例皮肤采用 MIT 许可，可以在它们的基础上制作自己的皮肤。第三方代码见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
+
+GitHub Releases 与 [ideskset.com](https://ideskset.com) 提供的官方预编译 `Deskset.app` 由版权所有者基于双重许可发布，包含 React 小组件引擎、组件商店与 Deskset Pro 商业功能，适用官方专有许可协议。需要纯 GPLv3 Rainmeter 开源版的用户可直接从本仓库源码自行编译。
 
 Deskset 是独立项目，与 Rainmeter 没有关联，也未获其认可。“Rainmeter”是其所有者的商标，这里仅用于说明兼容性。Deskset
 不包含任何 Rainmeter 代码，是依据 Rainmeter 公开文档独立实现的（clean-room）。
