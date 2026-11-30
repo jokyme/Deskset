@@ -1,10 +1,11 @@
 name: Release
 
-# Push a tag such as v0.1.0 to build Deskset for Apple silicon and Intel and create a draft GitHub release with
-# the .dmg and .zip of each, plus SHA256SUMS.txt. Review the draft, then publish it.
+# Manual-only build workflow for the open-source Rainmeter-only edition.
+# Tag pushes (`v*`) no longer auto-draft Rainmeter-only GitHub releases, because GitHub Releases on
+# jokyme/Deskset now host the unified Deskset.app builds (universal DMG) published with Deskset Pro.
 #
-# Running the workflow by hand (Actions → Release → Run workflow) builds and uploads the packages as workflow
-# artifacts without creating a release.
+# Running the workflow by hand (Actions → Release → Run workflow) builds and uploads the Rainmeter-only
+# packages as workflow artifacts without creating a GitHub release.
 #
 # Signing and notarization are optional. Without the secrets below the app is ad-hoc signed, and people opening it
 # the first time have to allow it in System Settings → Privacy & Security (see README). With them it is signed with a
@@ -17,12 +18,10 @@ name: Release
 #   APPLE_APP_PASSWORD          an app-specific password for that Apple Account
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to build, e.g. 0.1.0"
+        description: "Version to build, e.g. 1.3.1"
         required: true
 
 permissions:

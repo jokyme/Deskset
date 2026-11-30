@@ -8,7 +8,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-lightgrey)
 ![Apple silicon and Intel](https://img.shields.io/badge/Mac-Apple%20silicon%20%7C%20Intel-lightgrey)
 
-[中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/jokyme/Deskset/discussions) · [Download (Apple silicon)](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.dmg) · [Download (Intel)](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.dmg)
+[中文说明](README.zh-CN.md) · [Changelog](CHANGELOG.md) · [Discussions](https://github.com/jokyme/Deskset/discussions) · [Download (Releases)](https://github.com/jokyme/Deskset/releases) · [Website](https://ideskset.com)
 
 ![Deskset's example skins in the dark and light themes](docs/images/example-skins.jpg)
 
@@ -55,25 +55,26 @@ objects you glance at while you work. Deskset brings that set to your Mac's desk
 
 ## Install
 
+### Official prebuilt app (recommended)
+
+Official prebuilt builds on [GitHub Releases](https://github.com/jokyme/Deskset/releases) and [ideskset.com](https://ideskset.com) ship as a single universal `Deskset.app` (Apple silicon & Intel, macOS 14+) distributed by the copyright holder under a dual-licensing model:
+
+- **Free Rainmeter runtime included:** directly imports and runs `.rmskin` / `.ini` skins powered by this repository's shared Rainmeter engine (`DesksetCore` / `DesksetDraw` / `DesksetRender`).
+- **Modern widget ecosystem & Pro features:** adds the React widget engine, widget store and extensions, Dynamic Island, Minus-One desktop page, and optional **Deskset Pro** features under the official proprietary license.
+
 With [Homebrew](https://brew.sh):
 
 ```bash
 brew install --cask jokyme/tap/deskset
 ```
 
-Or download the disk image manually (see all versions on the [Releases](../../releases) page):
+Or download the universal `.dmg` from the [Releases](https://github.com/jokyme/Deskset/releases) page, open it, and drag **Deskset.app** into **Applications**. If you are upgrading from an earlier open-source `Deskset.app`, your existing skins and layouts in `~/Library/Application Support/Deskset` remain untouched and can be imported on launch.
 
-1. Download the latest release for your Mac:
-   - [**Deskset-1.3.0-arm64.dmg**](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.dmg) ([`.zip`](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-arm64.zip)) for Macs with Apple silicon (M1 and later),
-   - [**Deskset-1.3.0-x86_64.dmg**](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.dmg) ([`.zip`](https://github.com/jokyme/Deskset/releases/download/v1.3.0/Deskset-1.3.0-x86_64.zip)) for Intel Macs.
-2. Open the disk image and drag **Deskset** to **Applications**, then open it from Applications. You can also open
-   Deskset in the disk image and choose **Install to Applications**. A first installation uses `~/Applications` if
-   `/Applications` is not writable. If no installation prompt appears, use the drag-and-drop steps.
+### Pure open-source Rainmeter edition (build from source)
 
-Deskset lives in the menu bar and has no Dock icon. If the menu bar icon is hidden (macOS lets you hide menu bar
-items), open Deskset again from Applications to show the **Manage Skins** window.
+This repository no longer publishes separate prebuilt binaries for the Rainmeter-only edition. The source code remains **GNU GPL v3** and continues to host the shared Rainmeter engine; if you prefer an unsandboxed, Rainmeter-only build without the React ecosystem or Pro features, see [Build from source](#build-from-source) below.
 
-### Updates and upgrading
+### Updates and upgrading (source-built edition)
 
 Choose **Check for Updates…** in the Deskset menu or **Settings… ▸ General**. Deskset also checks for a new public
 release once a day by default; turn this off in General settings if you prefer manual checks. Automatic checks stay
@@ -167,8 +168,9 @@ To improve the app in your language, translate on [Weblate](https://hosted.webla
 
 Copyright © 2026 jokyme.
 
-Deskset is free software under the [GNU General Public License v3](LICENSE). The example skins in `DefaultSkins` are
-MIT-licensed, so you can base your own skins on them. Third-party code: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+The source code in this repository is free software under the [GNU General Public License v3](LICENSE). The example skins in `DefaultSkins` are MIT-licensed, so you can base your own skins on them. Third-party code: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Official prebuilt `Deskset.app` releases published on GitHub Releases and [ideskset.com](https://ideskset.com) are distributed by the copyright holder under a dual-licensing model and include additional React engine, widget store, and Deskset Pro functionality governed by the official proprietary license. Anyone who wants a purely GPLv3 Rainmeter-only build can compile directly from this repository's source code.
 
 Deskset is an independent project and is not affiliated with or endorsed by Rainmeter. "Rainmeter" is a trademark of
 its respective owners and is used only to describe compatibility. Deskset contains no Rainmeter code: it is a
