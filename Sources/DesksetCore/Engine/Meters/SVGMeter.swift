@@ -18,6 +18,7 @@ public final class SVGMeter: Meter {
     }
 
     public private(set) var svgSource = ""
+    public private(set) var preserveAspectRatio = 0
     public private(set) var attributeOverrides: [AttributeOverride] = []
     public private(set) var shapes: [ShapeItem] = []
     public private(set) var nodes: [SVGRenderNode] = []
@@ -30,11 +31,17 @@ public final class SVGMeter: Meter {
     /// Elements indexed by `id` attribute after `AttributeN` overrides have been applied.
     public private(set) var elementsByID: [String: [String: String]] = [:]
 
-    private var cachedInput: (svgXML: String, overrides: [AttributeOverride], targetW: Double?, targetH: Double?)?
+    private var cachedInput: (svgXML: String, overrides: [AttributeOverride], targetW: Double?, targetH: Double?, preserveAspectRatio: Int)?
 
     public override func readMeterOptions() {
         let rawSVG = string("SVGImage").trimmingCharacters(in: .whitespacesAndNewlines)
         svgSource = rawSVG
+        if let par = optionalDouble("PreserveAspectRatio"), par.isFinite {
+            let v = Int(par)
+            preserveAspectRatio = (v == 1 || v == 2) ? v : 0
+        } else {
+            preserveAspectRatio = 0
+        }
         var overrides: [AttributeOverride] = []
         for entry in numberedOptions("Attribute") {
             let parts = entry.value.split(separator: "|", maxSplits: 2, omittingEmptySubsequences: false).map {
@@ -86,12 +93,14 @@ public final class SVGMeter: Meter {
 
     private func rebuildSVGIfNeeded() {
         let xml = loadSVGXML()
-        let key = (svgXML: xml, overrides: attributeOverrides, targetW: widthOption, targetH: heightOption)
+        let key = (svgXML: xml, overrides: attributeOverrides, targetW: widthOption, targetH: heightOption,
+                   preserveAspectRatio: preserveAspectRatio)
         if let cached = cachedInput,
            cached.svgXML == key.svgXML,
            cached.overrides == key.overrides,
            cached.targetW == key.targetW,
-           cached.targetH == key.targetH {
+           cached.targetH == key.targetH,
+           cached.preserveAspectRatio == key.preserveAspectRatio {
             return
         }
         cachedInput = key
@@ -123,21 +132,63 @@ public final class SVGMeter: Meter {
         let finalW = widthOption ?? natural.width
         let finalH = heightOption ?? natural.height
 
+        let docW = (svgW != nil || viewBox != nil) ? baseW : (finalW > 0 ? finalW : baseW)
+        let docH = (svgH != nil || viewBox != nil) ? baseH : (finalH > 0 ? finalH : baseH)
+        let mode = (widthOption != nil && heightOption != nil) ? preserveAspectRatio : 0
+        let meterTransform: ShapeTransform
+        if finalW > 0, finalH > 0, docW > 0, docH > 0 {
+            var sx = finalW / docW
+            var sy = finalH / docH
+            var tx = 0.0
+            var ty = 0.0
+            if mode == 1 || mode == 2 {
+                let scale = mode == 2 ? max(sx, sy) : min(sx, sy)
+                sx = scale
+                sy = scale
+                tx = (finalW - docW * scale) * 0.5
+                ty = (finalH - docH * scale) * 0.5
+            }
+            meterTransform = (sx == 1 && sy == 1 && tx == 0 && ty == 0)
+                ? .identity
+                : ShapeTransform(a: sx, b: 0, c: 0, d: sy, tx: tx, ty: ty)
+        } else {
+            meterTransform = .identity
+        }
+
         let vbX = viewBox?.minX ?? 0
         let vbY = viewBox?.minY ?? 0
-        let vbW = (viewBox?.width ?? baseW) > 0 ? (viewBox?.width ?? baseW) : 100
-        let vbH = (viewBox?.height ?? baseH) > 0 ? (viewBox?.height ?? baseH) : 100
-        let sx = finalW > 0 ? finalW / vbW : 1
-        let sy = finalH > 0 ? finalH / vbH : 1
+        let vbW = (viewBox?.width ?? docW) > 0 ? (viewBox?.width ?? docW) : 100
+        let vbH = (viewBox?.height ?? docH) > 0 ? (viewBox?.height ?? docH) : 100
+        let docSX = docW > 0 ? docW / vbW : 1
+        let docSY = docH > 0 ? docH / vbH : 1
         let rootTransform = ShapeTransform.translation(-vbX, -vbY)
-            .then(ShapeTransform(a: sx, b: 0, c: 0, d: sy, tx: 0, ty: 0))
+            .then(ShapeTransform(a: docSX, b: 0, c: 0, d: docSY, tx: 0, ty: 0))
+            .then(meterTransform)
 
         var built: [ShapeItem] = []
         var nextIndex = 1
         SVGShapeBuilder.build(node: root, inheritedStyle: SVGStyle(), transform: rootTransform,
                               index: &nextIndex, into: &built)
         shapes = built
-        nodes = SVGDocumentBuilder(root: root).build(width: finalW, height: finalH)
+        if finalW > 0, finalH > 0, docW > 0, docH > 0 {
+            let docNodes = SVGDocumentBuilder(root: root).build(width: docW, height: docH)
+            if docNodes.isEmpty || (meterTransform == .identity && mode != 2) {
+                nodes = docNodes
+            } else {
+                let placed: [SVGRenderNode] = meterTransform == .identity ? docNodes
+                    : [.group(transform: meterTransform, opacity: 1, clip: nil, children: docNodes)]
+                if mode == 2 {
+                    let clip = SVGClip(children: [.path(ShapePath(subpaths: [
+                        ShapeGeometryBuilder.rectangle(x: 0, y: 0, width: finalW, height: finalH)
+                    ]))])
+                    nodes = [.group(transform: .identity, opacity: 1, clip: clip, children: placed)]
+                } else {
+                    nodes = placed
+                }
+            }
+        } else {
+            nodes = []
+        }
         revision &+= 1
     }
 

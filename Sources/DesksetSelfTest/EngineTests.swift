@@ -482,12 +482,12 @@ private func runRainmeterSectionTests(_ t: TestRunner) {
         t.check(skin.rainmeterSection?.dynamicVariables == false, "[Rainmeter] does not support DynamicVariables")
         t.check(skin.meter(named: "M")?.mouseActionCursor == false, "meters inherit MouseActionCursor")
         skin.update()
-        t.close(skin.width, 40)
+        t.close(skin.width, 43, "BackgroundMode=2 applies BackgroundMargins left/right")
         t.close(skin.height, 50, "SkinHeight fixes the height")
         // DragMargins: top -10 → only the bottom 10 points are draggable; right 5 → not the last 5 columns.
         t.check(skin.isInDragArea(x: 10, y: 45))
         t.check(!skin.isInDragArea(x: 10, y: 20))
-        t.check(!skin.isInDragArea(x: 36, y: 45))
+        t.check(!skin.isInDragArea(x: 39, y: 45))
 
         let (once, _, _) = try makeEngineSkin(t, "[Rainmeter]\nUpdate=-1\n")
         t.equal(once.settings.update, -1)
@@ -5262,12 +5262,15 @@ private func runEngineCompatTests(_ t: TestRunner) {
         dispSkin.update()
         t.equal(dispSkin.variable("MetricsHit"), "1", "OnDisplayMetricsChangeAction runs on display metrics change")
 
+        t.equal(dispSkin.variable("VisLog"), "1", "OnVisibilityChangeAction fires once on initial visibility state")
         multiHost.env.visible = false
         dispSkin.visibilityDidChange(visible: false)
-        t.equal(dispSkin.variable("VisLog"), "0", "OnVisibilityChangeAction sees [$SkinVisible]=0")
+        t.equal(dispSkin.variable("VisLog"), "10", "OnVisibilityChangeAction sees [$SkinVisible]=0 when covered")
+        dispSkin.visibilityDidChange(visible: false, hidden: true)
+        t.equal(dispSkin.variable("VisLog"), "100", "OnVisibilityChangeAction also fires on covered <-> hidden")
         multiHost.env.visible = true
         dispSkin.visibilityDidChange(visible: true)
-        t.equal(dispSkin.variable("VisLog"), "01", "OnVisibilityChangeAction sees [$SkinVisible]=1")
+        t.equal(dispSkin.variable("VisLog"), "1001", "OnVisibilityChangeAction sees [$SkinVisible]=1")
 
         // 3. Invisible mode skips UpdateDivider ticks & advances WebParser/Ping cycle counters
         class TickEnvHost: FakeHost {
@@ -5380,9 +5383,9 @@ private func runEngineCompatTests(_ t: TestRunner) {
         t.equal((umZero.measure(named: "UMSum") as? UsageMonitorMeasure)?.select(zeros, spec: specWS).1, "")
         t.equal((umZero.measure(named: "UMAvg") as? UsageMonitorMeasure)?.select(zeros, spec: specWS).1, "")
         t.equal((umZero.measure(named: "UMCount") as? UsageMonitorMeasure)?.select(zeros, spec: specWS).1, "Count")
-        t.equal((umZero.measure(named: "UMCount") as? UsageMonitorMeasure)?.select([PerfValue(name: "Idle", value: 0)], spec: specWS).1, "")
+        t.equal((umZero.measure(named: "UMCount") as? UsageMonitorMeasure)?.select([PerfValue(name: "Idle", value: 0)], spec: specWS).1, "Count")
         t.equal((umZero.measure(named: "UMSum") as? UsageMonitorMeasure)?.ranking(zeros, ranks: false).status == .nothingCounted, false)
-        t.equal((umZero.measure(named: "UMCount") as? UsageMonitorMeasure)?.select([], spec: specWS).1, "")
+        t.equal((umZero.measure(named: "UMCount") as? UsageMonitorMeasure)?.select([], spec: specWS).1, "Count")
 
         let samplerSys = FakeSamplerSystem()
         let firstSampleSkinURL = t.temporaryDirectory("um-first-sample").appendingPathComponent("Test.ini")
@@ -5504,5 +5507,203 @@ private func runEngineCompatTests(_ t: TestRunner) {
                 "corner exceeding MiterLimit generates clipped-miter square-off patch")
         t.check(ShapeStroker.clippedMiterPatches(polyline: rightAngle, width: 8, limit: 20).isEmpty,
                 "large MiterLimit keeps native miter without patch")
+    }
+
+    t.suite("Engine: Rainmeter 5.0 RC 7 alignment — SVG, TextEdit, Line, BackgroundMode=2, DragDrop, UsageMonitor, Bangs, Lua BOM") {
+        // 1. SVG PreserveAspectRatio (0 stretch, 1 fit & center, 2 fill & clip)
+        let (svgSkin, _, _) = try makeEngineSkin(t, """
+        [S0]
+        Meter=SVG
+        W=100
+        H=50
+        PreserveAspectRatio=0
+        SVGImage=<svg width="50" height="50"><rect width="50" height="50" fill="red"/></svg>
+        [S1]
+        Meter=SVG
+        W=100
+        H=50
+        PreserveAspectRatio=1
+        SVGImage=<svg width="50" height="50"><rect width="50" height="50" fill="green"/></svg>
+        [S2]
+        Meter=SVG
+        W=100
+        H=50
+        PreserveAspectRatio=2
+        SVGImage=<svg width="50" height="50"><rect width="50" height="50" fill="blue"/></svg>
+        """)
+        svgSkin.update()
+        t.equal((svgSkin.meter(named: "S0") as? SVGMeter)?.preserveAspectRatio, 0)
+        t.equal((svgSkin.meter(named: "S1") as? SVGMeter)?.preserveAspectRatio, 1)
+        t.equal((svgSkin.meter(named: "S2") as? SVGMeter)?.preserveAspectRatio, 2)
+        let s1Bounds = (svgSkin.meter(named: "S1") as? SVGMeter)?.shapes.first?.bounds
+        t.close(s1Bounds?.minX ?? -1, 25, "PreserveAspectRatio=1 centers 50x50 inside 100x50 at x=25")
+        t.close(s1Bounds?.width ?? -1, 50)
+        t.close(s1Bounds?.height ?? -1, 50)
+        let s2Meter = svgSkin.meter(named: "S2") as? SVGMeter
+        let s2Bounds = s2Meter?.shapes.first?.bounds
+        t.close(s2Bounds?.minY ?? 0, -25, "PreserveAspectRatio=2 scales 50x50 to 100x100 centered at y=-25")
+        if case .group(_, _, let s2Clip, let s2Children)? = s2Meter?.nodes.first {
+            t.check(s2Clip != nil, "PreserveAspectRatio=2 clips overflow to meter bounds")
+            if case .group(let s2Transform, _, _, _)? = s2Children.first {
+                t.equal(s2Transform, ShapeTransform(a: 2, b: 0, c: 0, d: 2, tx: 0, ty: -25))
+            } else {
+                t.check(false, "expected inner transform group for PreserveAspectRatio=2")
+            }
+        } else {
+            t.check(false, "expected outer clip group for PreserveAspectRatio=2")
+        }
+
+        // 2. TextEdit FocusBorderWidth/Color defaults & Shift+Enter in Multiline + SubmitOnEnter=1
+        let (teSkin, _, _) = try makeEngineSkin(t, """
+        [Rainmeter]
+        AccurateText=1
+        [Multi]
+        Meter=TextEdit
+        W=120
+        H=60
+        Multiline=1
+        SubmitOnEnter=1
+        InitialText=ab
+        OnSubmitAction=[!SetVariable Submitted "[$Input]"]
+        [Single]
+        Meter=TextEdit
+        W=120
+        H=30
+        Multiline=0
+        SubmitOnEnter=1
+        InitialText=xy
+        OnSubmitAction=[!SetVariable SingleSub "[$Input]"]
+        """)
+        teSkin.update()
+        let multi = teSkin.meter(named: "Multi") as! TextEditMeter
+        let single = teSkin.meter(named: "Single") as! TextEditMeter
+        t.close(multi.focusBorderWidth, 1.0, "FocusBorderWidth defaults to 1")
+        t.equal(multi.focusBorderColor, .clear, "FocusBorderColor defaults to 0,0,0,0")
+        multi.focus()
+        multi.select(start: 2, length: 0)
+        _ = teSkin.keyEvent(.shiftEnter)
+        t.equal(multi.inputText, "ab\n", "Shift+Enter inserts a newline in Multiline=1 even with SubmitOnEnter=1")
+        t.equal(teSkin.variable("Submitted"), nil)
+        _ = teSkin.keyEvent(.enter)
+        t.equal(teSkin.variable("Submitted"), "ab\n", "plain Enter still submits when SubmitOnEnter=1")
+        single.focus()
+        _ = teSkin.keyEvent(.shiftEnter)
+        t.equal(teSkin.variable("SingleSub"), "xy", "Shift+Enter submits in single-line SubmitOnEnter=1")
+
+        // 3. Line MiterLimit <= 0 error + fallback 10.0; SyntaxVersion=2 forces AccurateText=1; UpdateMode warning; BackgroundMode=2 margins
+        let (rmSkin, rmHost, _) = try makeEngineSkin(t, """
+        [Rainmeter]
+        SyntaxVersion=2
+        AccurateText=0
+        UpdateMode=2
+        BackgroundMode=2
+        BackgroundMargins=10,20,30,40
+        [Box]
+        Meter=Image
+        X=5
+        Y=5
+        W=50
+        H=30
+        SolidColor=255,0,0,255
+        [BadLine]
+        Meter=Line
+        W=20
+        H=20
+        MiterLimit=0
+        """)
+        rmSkin.update()
+        t.equal(rmSkin.settings.accurateText, true, "SyntaxVersion=2 forces AccurateText=1 even if AccurateText=0")
+        t.check(rmHost.logs.contains { $0.contains("UpdateMode is deprecated") })
+        t.check(rmHost.logs.contains { $0.contains("Invalid MiterLimit") })
+        t.close((rmSkin.meter(named: "BadLine") as? LineMeter)?.miterLimit ?? -1, 10.0)
+        // Box reaches x=55, y=35; min(left=10, top=20) -> max(10,55)+30 = 85, max(20,35)+40 = 75
+        t.close(rmSkin.width, 85)
+        t.close(rmSkin.height, 75)
+
+        // 4. Mouse Delay & invalid CaptureOverlayCursorName; DragDrop folder $Type$=folder & aliases
+        let ddDir = t.temporaryDirectory("rc7-dd-folder")
+        let subFolder = ddDir.appendingPathComponent("My.Project.v2", isDirectory: true)
+        try FileManager.default.createDirectory(at: subFolder, withIntermediateDirectories: true)
+        let (mdSkin, mdHost, _) = try makeEngineSkin(t, """
+        [M]
+        Measure=Mouse
+        Delay=25
+        CaptureOverlayCursorName=NOT_A_CURSOR
+        [D]
+        Measure=DragDrop
+        OnDroppedAction=[!SetVariable DropInfo "$Type$|$FileType$|$Name$|$FileName$|$FileDirectory$|$FilePath$"]
+        """)
+        mdSkin.update()
+        let mouse = mdSkin.measure(named: "M") as! MouseMeasure
+        t.close(mouse.settings.moveInterval, 0.025)
+        t.equal(mouse.captureOverlayCursorName, "ARROW")
+        t.check(mdHost.logs.contains { $0.contains("Invalid CaptureOverlayCursorName=NOT_A_CURSOR") })
+        let dd = mdSkin.measure(named: "D") as! DragDropMeasure
+        t.check(dd.handleDrop(files: [subFolder.path], x: 5, y: 6))
+        t.equal(mdSkin.variable("DropInfo"),
+                "folder|folder|My.Project.v2|My.Project.v2|\(ddDir.path)|\(subFolder.path)")
+
+        // 5. UsageMonitor zero-value rank slot & Process V2 Rollup=1
+        let (umSkin, _, _) = try makeEngineSkin(t, """
+        [Rank2]
+        Measure=UsageMonitor
+        Category=Process V2
+        Counter=Working Set
+        Index=2
+        Blacklist=_Total|Idle
+        """)
+        let v2Spec = PerfCounters.spec(category: "Process V2", counter: "Working Set")!
+        let rank2 = umSkin.measure(named: "Rank2") as! UsageMonitorMeasure
+        let v2Values = [
+            PerfValue(name: "app:100", value: 15),
+            PerfValue(name: "app:200", value: 25),
+            PerfValue(name: "zeroProc:300", value: 0),
+            PerfValue(name: "_Total", value: 40),
+        ]
+        let picked = rank2.select(v2Values, spec: v2Spec)
+        // app:100 + app:200 roll up to app=40 (Index=1); zeroProc=0 occupies Index=2 with empty string
+        t.close(picked.0, 0)
+        t.equal(picked.1, "")
+
+        // 6. !NowPlaying:TogglePlay, cross-skin !Skin:<Namespace>:<Command>, and [!ForceEnableVisibleMode "Config"]
+        t.check(BangCatalog.isKnown("!NowPlaying:TogglePlay"))
+        t.check(BangCatalog.isKnown("!Skin:TextEdit:SetText"))
+        t.check(BangCatalog.isKnown("!Skin:NowPlaying:TogglePlay"))
+        mdSkin.execute(#"[!Skin:TextEdit:SetText "PeerSuite\Input" InputField """(1+1)"""]"#, from: nil)
+        t.equal(mdHost.forwarded.last?.1, "PeerSuite\\Input")
+        t.equal(mdHost.forwarded.last?.0, Bang(name: "textedit:settext", args: ["InputField", "(1+1)"], literalArguments: [1]))
+        mdSkin.execute(#"[!ForceEnableVisibleMode "PeerSuite\Clock"]"#, from: nil)
+        t.equal(mdHost.forwarded.last?.1, "PeerSuite\\Clock")
+        t.equal(mdHost.forwarded.last?.0, Bang(name: "forceenablevisiblemode", args: ["1"]))
+        mdSkin.execute(#"[!Skin:ForceEnableVisibleMode "PeerSuite\Clock2"]"#, from: nil)
+        t.equal(mdHost.forwarded.last?.1, "PeerSuite\\Clock2")
+        t.equal(mdHost.forwarded.last?.0, Bang(name: "forceenablevisiblemode", args: ["1"]))
+
+        // 7. Lua UTF-8 BOM disables PROPERTIES and GetValue/GetStringValue even under SyntaxVersion=1
+        let luaDir = t.temporaryDirectory("rc7-lua-bom")
+        let luaFile = luaDir.appendingPathComponent("script.lua")
+        let luaCode = """
+        PROPERTIES = { Greeting = 'legacy' }
+        function Update() end
+        function GetStringValue() return PROPERTIES.Greeting end
+        function GetValue() return 99 end
+        """
+        var bomBytes = Data([0xEF, 0xBB, 0xBF])
+        bomBytes.append(Data(luaCode.utf8))
+        try bomBytes.write(to: luaFile)
+        let iniURL = luaDir.appendingPathComponent("Skin.ini")
+        try """
+        [S]
+        Measure=Script
+        ScriptFile=script.lua
+        Greeting=overridden
+        """.write(to: iniURL, atomically: true, encoding: .utf8)
+        let luaSkin = Skin(config: "LuaBOM", fileURL: iniURL, skinsDirectory: luaDir.deletingLastPathComponent(),
+                           system: FakeSystem(), host: FakeHost())
+        try luaSkin.load()
+        defer { luaSkin.close() }
+        luaSkin.update()
+        t.close(luaSkin.measure(named: "S")?.value ?? -1, 0, "BOM script skips deprecated GetValue()")
+        t.equal(luaSkin.measure(named: "S")?.stringValue, "", "BOM script skips deprecated GetStringValue()")
     }
 }

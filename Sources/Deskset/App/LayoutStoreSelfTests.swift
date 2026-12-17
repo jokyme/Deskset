@@ -573,6 +573,29 @@ enum LayoutStoreSelfTests {
             t.equal(legacy.orderedConfigs.map(\.config), ["A", "B"])
             t.check(!legacy.hasLoadedLayout)
             t.check(legacy.unknownKeys["future"] != nil)
+
+            // Rainmeter.ini Zoom= formulas with [$DisplayW] / #SCREENAREAWIDTH# evaluate against primary screen and preserve raw formula until edited.
+            let screens4K = [SkinScreen(area: SkinRect(width: 3840, height: 2160),
+                                        workArea: SkinRect(width: 3840, height: 2100), dpiFactor: 2)]
+            let zoomDoc = IniDocument.parse("""
+            [Suite\\HiDPI]
+            Active=1
+            Zoom=(Round(100*[$DisplayW]/1920))
+            [Suite\\LegacyVar]
+            Active=1
+            Zoom=(Round(100*#SCREENAREAWIDTH#/2560))
+            """)
+            let decodedZoom = LayoutStateCodec.decode(zoomDoc, library: [], screens: screens4K)
+            t.equal(decodedZoom.skins["Suite\\HiDPI"]?.zoomOverridePercent, 200)
+            t.equal(decodedZoom.skins["Suite\\LegacyVar"]?.zoomOverridePercent, 150)
+            var zoomData = AppStateData()
+            zoomData.skins = decodedZoom.skins
+            zoomData.skinOrder = decodedZoom.order
+            let capturedUnmodified = LayoutStateCodec.capture(zoomData, library: [], options: LayoutSaveOptions())
+            t.equal(capturedUnmodified.section(named: "Suite\\HiDPI")?["Zoom"], "(Round(100*[$DisplayW]/1920))")
+            zoomData.skins["Suite\\HiDPI"]?.zoomOverridePercent = 175
+            let capturedModified = LayoutStateCodec.capture(zoomData, library: [], options: LayoutSaveOptions())
+            t.equal(capturedModified.section(named: "Suite\\HiDPI")?["Zoom"], "175")
         }
     }
 }

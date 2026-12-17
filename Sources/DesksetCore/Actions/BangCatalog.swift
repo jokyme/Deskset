@@ -66,8 +66,9 @@ public struct BangDefinition: Equatable {
     /// so three arguments mean `X Y Config` and five mean `X Y AnchorX AnchorY Config`.
     public func configArgument(in args: [String]) -> String? {
         let index: Int
-        if name.hasPrefix("skin:"),
-           let base = BangCatalog.definition(for: String(name.dropFirst(5))),
+        let sub = name.hasPrefix("skin:") ? String(name.dropFirst(5)) : ""
+        if !sub.isEmpty, !sub.contains(":"),
+           let base = BangCatalog.definition(for: sub),
            let baseIndex = base.configParameterIndex, baseIndex > 0 {
             guard base.suppliedConfigParameterIndex(argumentCount: args.count) != nil else { return nil }
             index = 0
@@ -127,6 +128,14 @@ public enum BangCatalog {
                                       isDeprecated: base.isDeprecated,
                                       configParameterIndex: base.configParameterIndex.map { _ in 0 })
             }
+            if !sub.hasPrefix("skin:"), let base = namespacedByName[sub] {
+                var parameters = base.parameters.filter { $0.name != "Config" }
+                parameters.insert(BangParameter("Config"), at: 0)
+                return BangDefinition(name: canonical, displayName: "!Skin:" + String(base.displayName.dropFirst()),
+                                      parameters: parameters, category: base.category,
+                                      isDeprecated: base.isDeprecated,
+                                      configParameterIndex: 0)
+            }
         }
         return nil
     }
@@ -184,6 +193,9 @@ public enum BangCatalog {
     public static var spellCheckNames: [String] {
         var names = all.map(\.displayName) + allNamespaced.filter { !$0.isDeprecated }.map(\.displayName)
         for base in all where base.configParameterIndex != nil || base.category == .skin || base.category == .skinGroup {
+            names.append("!Skin:" + String(base.displayName.dropFirst()))
+        }
+        for base in allNamespaced where !base.isDeprecated && !base.name.hasPrefix("skin:") {
             names.append("!Skin:" + String(base.displayName.dropFirst()))
         }
         return names
@@ -374,9 +386,9 @@ public enum BangCatalog {
         add(["!Audio:Mute", "!Audio:Unmute", "!Audio:ToggleMute"], ["Measure?", "Config?"], .measure)
 
         // !NowPlaying:
-        add(["!NowPlaying:Play", "!NowPlaying:Pause", "!NowPlaying:PlayPause", "!NowPlaying:Stop",
-             "!NowPlaying:Next", "!NowPlaying:Previous", "!NowPlaying:OpenPlayer", "!NowPlaying:ClosePlayer",
-             "!NowPlaying:TogglePlayer"], ["Measure?", "Config?"], .measure)
+        add(["!NowPlaying:Play", "!NowPlaying:Pause", "!NowPlaying:TogglePlay", "!NowPlaying:PlayPause",
+             "!NowPlaying:Stop", "!NowPlaying:Next", "!NowPlaying:Previous", "!NowPlaying:OpenPlayer",
+             "!NowPlaying:ClosePlayer", "!NowPlaying:TogglePlayer"], ["Measure?", "Config?"], .measure)
         add(["!NowPlaying:SetPosition", "!NowPlaying:SetRating", "!NowPlaying:SetShuffle",
              "!NowPlaying:SetRepeat", "!NowPlaying:SetVolume"], ["Measure?", "Value?", "Config?"], .measure)
 

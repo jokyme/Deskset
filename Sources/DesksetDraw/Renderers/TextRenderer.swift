@@ -281,7 +281,8 @@ package enum TextRenderer {
             ctx.translateBy(x: -drawing.anchor.x, y: -drawing.anchor.y)
         }
         ctx.setShouldAntialias(drawing.style.antiAlias)
-        if editing.isFocused, editing.focusBorderWidth.isFinite, editing.focusBorderWidth > 0 {
+        if editing.isFocused, editing.focusBorderWidth.isFinite, editing.focusBorderWidth > 0,
+           editing.focusBorderColor.a > 0 {
             let border = drawing.frame.cgRect
             let width = min(CGFloat(editing.focusBorderWidth), min(border.width, border.height))
             if width > 0 {

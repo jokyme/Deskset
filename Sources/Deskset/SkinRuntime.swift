@@ -186,6 +186,10 @@ final class SkinRuntime: LiveSkinHost, SkinImageQueries {
         if order.state.seeded(with: defaults).startHidden { model.settings.hidden = true }
         request(.loaded(SkinLoadReport(windowDefaults: defaults, registeredFonts: loaded.registeredFonts,
                                        issues: loaded.issues)))
+        skin.invalidateEnvironment()
+        if model.settings.hidden {
+            skin.visibilityDidChange(visible: isSkinVisible, hidden: true)
+        }
         // A refresh: the Calc Counter "only resets when the skin is unloaded and then loaded again".
         if let previous = order.continuing { skin.continueCounter(at: previous.snapshot.counter) }
         // Paused (sleep, locked screens): the first update happens, the clock waits for the resume.
@@ -329,9 +333,7 @@ final class SkinRuntime: LiveSkinHost, SkinImageQueries {
             }
             let nowSkinVisible = isSkinVisible
             if nowSkinVisible != wasSkinVisible || model.settings.hidden != wasHidden {
-                if nowSkinVisible != wasSkinVisible {
-                    skin.visibilityDidChange(visible: nowSkinVisible)
-                }
+                skin.visibilityDidChange(visible: nowSkinVisible, hidden: model.settings.hidden)
                 if skin.settings.invisibleUpdate != nil {
                     startTimer()
                 }
@@ -463,6 +465,9 @@ final class SkinRuntime: LiveSkinHost, SkinImageQueries {
         case .load(let order):
             start(order)
         case .start:
+            if model.settings.hidden {
+                skin.visibilityDidChange(visible: isSkinVisible, hidden: true)
+            }
             skin.update()
             startTimer()
         case .update(let hops):
@@ -750,6 +755,7 @@ final class SkinRuntime: LiveSkinHost, SkinImageQueries {
                     screens: screens, zoomFactor: zoom), zoomFactor: zoom, screens: screens)
             }
         }
+        let wasHidden = model.settings.hidden
         let wasSkinVisible = isSkinVisible
         guard var change = candidate.apply(bang, screens: screens) else { return }
         model = candidate
@@ -769,8 +775,8 @@ final class SkinRuntime: LiveSkinHost, SkinImageQueries {
             skin.applyHostZoomFactor(percent.map { Double($0) / 100 }, previousEffectiveZoomFactor: previousZoom)
         }
         if Thread.isMainThread, case .hidden(false, _) = change.operation { frames.drawFirstFrame() }
-        if nowSkinVisible != wasSkinVisible {
-            skin.visibilityDidChange(visible: nowSkinVisible)
+        if nowSkinVisible != wasSkinVisible || model.settings.hidden != wasHidden {
+            skin.visibilityDidChange(visible: nowSkinVisible, hidden: model.settings.hidden)
         }
         if case .hidden = change.operation, skin.settings.invisibleUpdate != nil {
             startTimer()

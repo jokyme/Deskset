@@ -143,7 +143,8 @@ extension LegacySkinRenderer {
     /// changes a little reuses the decode. The file's own path when that is no smaller than the file, or for a symbol.
     static func drawnDecodePath(_ path: String, options: ImageOptions, drawn: CGSize, fit: Bool,
                                 in ctx: CGContext) -> String {
-        guard !MacSymbol.isSymbolPath(path), drawn.width > 0, drawn.height > 0, drawn.width.isFinite,
+        guard !MacSymbol.isSymbolPath(path), !FileViewIcons.isMemoryPath(path), drawn.width > 0, drawn.height > 0,
+              drawn.width.isFinite,
               drawn.height.isFinite, let header = LegacyImages.header(atPath: path) else { return path }
         let shown = options.displaySize(imageWidth: Double(header.width), imageHeight: Double(header.height),
                                         exifOrientation: header.orientation)

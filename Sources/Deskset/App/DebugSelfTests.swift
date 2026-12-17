@@ -62,8 +62,11 @@ enum DebugSelfTests {
                 focus.skin.execute("[!Debug Log]", from: nil)
                 t.check(AppSelfTest.spin { DebugWindowController.window(for: app)?.selectedTab == .log })
 
-                // 5. !About opens About Deskset in Settings.
+                // 5. !About routes no-arg/tabs to Debug and Version to About Deskset in Settings.
+                DebugWindowController.window(for: app)?.selectTab(.plugins)
                 focus.skin.execute("[!About]", from: nil)
+                t.check(AppSelfTest.spin { DebugWindowController.window(for: app)?.selectedTab == .log })
+                focus.skin.execute("[!About Version]", from: nil)
                 t.check(AppSelfTest.spin { SettingsWindowController.window(for: app)?.pane == .about })
 
                 // 6. !TrayMenu and !SkinMenu pop up menus with updated actions.

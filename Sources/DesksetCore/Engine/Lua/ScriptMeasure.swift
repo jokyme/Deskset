@@ -43,6 +43,9 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
     private(set) var scriptPath = ""
     /// Name used in chunk names and messages: the path relative to the Skins folder.
     private var scriptDisplayName = ""
+    /// True when the loaded `ScriptFile` begins with a UTF-8 or UTF-16 BOM (disables deprecated `PROPERTIES` and
+    /// `GetValue` / `GetStringValue`, as `SyntaxVersion=2` does).
+    private var scriptHasUnicodeBOM = false
     /// A queue can wait for a host bang while another invocation of this measure runs with its own queue.
     private struct BangQueue {
         var actions: [PendingAction] = []
@@ -126,11 +129,13 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
         let path = resolvedPath(file)
         scriptPath = path
         scriptDisplayName = displayName(ofPath: path)
-        guard let source = readScriptSource(atPath: path) else {
+        var hasBOM = false
+        guard let source = readScriptSource(atPath: path, hasUnicodeBOM: &hasBOM) else {
             report("cannot open script file \(path)", level: .error)
             skin.addIssue("Script file \(scriptDisplayName) of [\(name)] not found")
             return
         }
+        scriptHasUnicodeBOM = hasBOM
         guard let state = LuaState(memoryLimit: LuaSupport.memoryLimit, instructionLimit: LuaSupport.instructionLimit,
                                    secondsLimit: LuaSupport.secondsLimit) else {
             report("not enough memory to start Lua", level: .error)
@@ -154,7 +159,7 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
         }) {
             report(message, level: .error)
         }
-        if skin.settings.syntaxVersion < 2 {
+        if skin.settings.syntaxVersion < 2 && !scriptHasUnicodeBOM {
             if case .failure(let message) = invoke("properties", flush: false, {
                 state.callInternal("properties", [.text(name)])
             }) {
@@ -200,11 +205,17 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
     /// first line starting with `#` blanked (as `luaL_loadfile` skips it). Nil for missing, non-regular or huge
     /// files.
     func readScriptSource(atPath path: String) -> String? {
+        var ignored = false
+        return readScriptSource(atPath: path, hasUnicodeBOM: &ignored)
+    }
+
+    func readScriptSource(atPath path: String, hasUnicodeBOM: inout Bool) -> String? {
         var p = path
         if !FileManager.default.fileExists(atPath: p), let found = IncludePaths.caseInsensitiveLookup(p) { p = found }
         guard IncludePaths.isRegularFile(p) else { return nil }
         let size = (try? FileManager.default.attributesOfItem(atPath: p))?[.size] as? Int ?? 0
         guard size <= LuaSupport.maxScriptFileSize, let data = FileManager.default.contents(atPath: p) else { return nil }
+        hasUnicodeBOM = Self.dataHasUnicodeBOM(data)
         var text = TextDecoding.decode(data)
         if text.hasPrefix("\u{FEFF}") { text.removeFirst() }
         if text.hasPrefix("#") {
@@ -212,6 +223,22 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
             text.replaceSubrange(text.startIndex..<end, with: "")
         }
         return text
+    }
+
+    private static func dataHasUnicodeBOM(_ data: Data) -> Bool {
+        let s = data.startIndex
+        if data.count >= 3, data[s] == 0xEF, data[s + 1] == 0xBB, data[s + 2] == 0xBF {
+            return true
+        }
+        if data.count >= 2 {
+            if (data[s] == 0xFF && data[s + 1] == 0xFE) || (data[s] == 0xFE && data[s + 1] == 0xFF) {
+                return true
+            }
+        }
+        if data.count >= 4, data[s] == 0x00, data[s + 1] == 0x00, data[s + 2] == 0xFE, data[s + 3] == 0xFF {
+            return true
+        }
+        return false
     }
 
     // MARK: Update
@@ -232,7 +259,7 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
             report(message, level: .error)
             failed = true
         }
-        if !failed && values.allSatisfy({ $0 == .none }), skin.settings.syntaxVersion < 2 {
+        if !failed && values.allSatisfy({ $0 == .none }), skin.settings.syntaxVersion < 2 && !scriptHasUnicodeBOM {
             values = deprecatedValues(lua)
         }
         let result = failed ? (number: 0.0, text: "") : ScriptMeasure.interpret(values)

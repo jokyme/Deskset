@@ -194,7 +194,7 @@ func runGraphMeterTests(_ t: TestRunner) {
         t.equal(g.lines[0].history.samples, [30, 40, 50, 60, 70], "history length = W, oldest dropped")
     }
 
-    t.suite("GraphMeter: Line scale is the largest MaxValue; ScaleN; AutoScale ignores Scale") {
+    t.suite("GraphMeter: Line scale is the largest MaxValue; ScaleN; AutoScale fits scaled values") {
         let (skin, _) = try makeSkin(t, """
         [A]
         Measure=Calc
@@ -234,12 +234,12 @@ func runGraphMeterTests(_ t: TestRunner) {
         t.close(g.fraction(line: 1, age: 0), 0.25, "25 × Scale2 2 of 200")
         t.close(try t.graphUnwrap(line(skin, "SignedGraph")).fraction(line: 0, age: 0), 0.5, "MinValue is applied")
 
-        skin.execute("[!SetOption Graph AutoScale 1]", from: nil)
+        skin.execute("[!SetOption Graph AutoScale 1][!SetOption Graph Scale2 4]", from: nil)
         skin.update()
         t.check(g.autoScale)
-        t.close(g.rangeMax, 50, "AutoScale: largest recorded value")
-        t.close(g.fraction(line: 0, age: 0), 1)
-        t.close(g.fraction(line: 1, age: 0), 0.5, "Scale is ignored with AutoScale")
+        t.close(g.rangeMax, 100, "AutoScale: largest scaled value (25 × Scale2 4)")
+        t.close(g.fraction(line: 0, age: 0), 0.5)
+        t.close(g.fraction(line: 1, age: 0), 1.0, "Scale is applied with AutoScale")
     }
 
     t.suite("GraphMeter: Line AutoScale follows the visible history") {

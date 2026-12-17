@@ -50,7 +50,7 @@ public class MouseMeasure: Measure, PluginLifecycle, SkinPointerObserver {
         var relativeToSkin = true
         var requireDragging = false
         /// Seconds between two move / drag actions (0: every move).
-        var moveInterval = MouseMeasure.defaultUpdateRate / 1000
+        var moveInterval = MouseMeasure.defaultDelay / 1000
         var captureOverlayColor = RGBA.clear
         var captureOverlayCursorName = "ARROW"
     }
@@ -84,8 +84,12 @@ public class MouseMeasure: Measure, PluginLifecycle, SkinPointerObserver {
     }
     private var clockOverride: (() -> TimeInterval)?
 
-    static let defaultUpdateRate = 20.0
+    static let defaultDelay = 16.0
     static let maxUpdateRate = 10_000.0
+    static let validCaptureCursorNames: Set<String> = [
+        "ARROW", "HAND", "TEXT", "HELP", "BUSY", "CROSS", "PEN", "NO",
+        "SIZE_ALL", "SIZE_NESW", "SIZE_NS", "SIZE_NWSE", "SIZE_WE", "UPARROW", "WAIT",
+    ]
 
     /// `LeftMouseDragAction`, `RightMouseDragAction`…
     static func dragOption(_ button: MouseButton) -> String {
@@ -111,12 +115,26 @@ public class MouseMeasure: Measure, PluginLifecycle, SkinPointerObserver {
         for button in MouseButton.allCases { s.dragActions[button] = action(MouseMeasure.dragOption(button)) }
         s.relativeToSkin = bool("RelativeToSkin", true)
         s.requireDragging = bool("RequireDragging", false)
-        let rate = double("UpdateRate", MouseMeasure.defaultUpdateRate)
+        let rate: Double
+        if let s = option("Delay"), !s.trimmingCharacters(in: .whitespaces).isEmpty {
+            rate = double("Delay", MouseMeasure.defaultDelay)
+        } else {
+            rate = double("UpdateRate", MouseMeasure.defaultDelay)
+        }
         s.moveInterval = (rate.isFinite ? min(max(rate, 0), MouseMeasure.maxUpdateRate)
-            : MouseMeasure.defaultUpdateRate) / 1000
+            : MouseMeasure.defaultDelay) / 1000
         s.captureOverlayColor = color("CaptureOverlayColor", .clear)
-        let rawCursor = string("CaptureOverlayCursorName", "ARROW").trimmingCharacters(in: .whitespaces).uppercased()
-        s.captureOverlayCursorName = rawCursor.isEmpty ? "ARROW" : rawCursor
+        let trimmedCursor = string("CaptureOverlayCursorName", "ARROW").trimmingCharacters(in: .whitespaces)
+        let upperCursor = trimmedCursor.uppercased()
+        if trimmedCursor.isEmpty {
+            s.captureOverlayCursorName = "ARROW"
+        } else if MouseMeasure.validCaptureCursorNames.contains(upperCursor) {
+            s.captureOverlayCursorName = upperCursor
+        } else {
+            skin.logOnce("Mouse [\(name)]: Invalid CaptureOverlayCursorName=\(trimmedCursor); using ARROW",
+                         level: .error)
+            s.captureOverlayCursorName = "ARROW"
+        }
         settings = s
     }
 
@@ -211,8 +229,11 @@ public class MouseMeasure: Measure, PluginLifecycle, SkinPointerObserver {
         case .down(let button, let doubleClick):
             flushPendingMove()
             if isCapturing { return }
-            if doubleClick { run(settings.eventActions[button.doubleClickKind], x: x, y: y) }
-            run(settings.eventActions[button.downKind], x: x, y: y)
+            if doubleClick, let dbl = settings.eventActions[button.doubleClickKind], !dbl.isEmpty {
+                run(dbl, x: x, y: y)
+            } else {
+                run(settings.eventActions[button.downKind], x: x, y: y)
+            }
         case .up(let button):
             flushPendingMove()
             if isCapturing {

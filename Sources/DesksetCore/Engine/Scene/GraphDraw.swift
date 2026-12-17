@@ -55,8 +55,7 @@ public struct LineDraw: Equatable, Sendable {
 
     public func fraction(line: Int, age: Int) -> Double {
         guard lines.indices.contains(line) else { return 0 }
-        var v = lines[line].history.value(age: age)
-        if !autoScale { v *= lines[line].scale }
+        let v = lines[line].history.value(age: age) * lines[line].scale
         return GraphRange.fraction(v, rangeMin, rangeMax)
     }
 }

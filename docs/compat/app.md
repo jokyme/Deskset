@@ -469,9 +469,9 @@ Sources: the manual pages [Skin sections of Rainmeter.ini](https://docs.rainmete
   interfaces when selected, and provides **Reset statistics** in its footer alongside `!ResetStats`. Display and Network support copying a value or the full list.
   Plugins lists loaded non-built-in plugin implementations (built-in Rainmeter 5.0 measures promoted from plugins are filtered out)
   with known aliases consolidated, the Deskset version marked `(bundled)` and author `jokyme`. All listed implementations update with the app; external plugins remain unsupported.
-  About opens the `About Deskset` pane inside the Settings window (from the app/status/skin menus and `!About`), and copies app version, bundle build number when available, architecture and program/settings/skin/log paths.
+  About opens the `About Deskset` pane inside the Settings window (from the app/status/skin menus and `[!About Version]`), and copies app version, bundle build number when available, architecture and program/settings/skin/log paths. `[!About]` with no argument (or `Log`, `Skins`/`Measures`, `Plugins`) opens the corresponding tab of the `Debug` window.
 - Why: native macOS controls and device APIs, existing command execution and bounded log storage.
-- Skin impact: use `!Debug` for diagnostics. Existing `!About` command tokens remain accepted but show version details.
+- Skin impact: use `!Debug` for diagnostics; legacy `!About` calls redirect to `Debug` unless `Version` is specified.
   Build date and Windows plugin binaries are unavailable; network indices are BSD indices, not Windows interface IDs.
 - Status: partial. macOS tests cover runtime reads, asynchronous cancellation, menus, clipboard and file-change behavior.
   Windows desktop comparison remains pending, including filter matching, watch persistence, legacy `!About` parameters,
@@ -717,7 +717,7 @@ Sources: the manual pages [Skin sections of Rainmeter.ini](https://docs.rainmete
   `!EditSkin`, `!Quit`, `!Restart`, `!ResetStats`, `!SetAnchor`.
 - Mac (Deskset): `!SetClip` sets the pasteboard; `!SetWallpaper` sets the desktop picture of every display (Tile shows
   the picture unscaled like Center: macOS cannot tile); `!Play` plays one sound at a time; `!Manage` opens the Manage
-  window on the named config; `!Debug Log` opens the log; `!About` opens version information; `!EditSkin` opens the file in the text editor; `!Quit` quits
+  window on the named config; `!Debug Log` and no-argument `!About` open the log (`!About Version` opens version information); `!EditSkin` opens the file in the text editor; `!Quit` quits
   after the current action. `!ResetStats` clears cumulative network statistics on the owning executor; `!SetAnchor`
   changes the window anchor while preserving its position expressions.
 - Why: —
@@ -796,11 +796,8 @@ Sources: the manual pages [Skin sections of Rainmeter.ini](https://docs.rainmete
 ## FileView icons (Type=Icon)
 
 ### Icon files
-- Windows (Rainmeter): the child measure saves the item's icon to `IconPath` (default `icon<Index>.ico` in the skin
-  folder) at IconSize (16 / 32 / 48 / 256 pixels) for an Image meter to show.
-- Mac (Deskset): the Finder icon of the file or folder (NSWorkspace), rendered at that pixel size and written
-  atomically on a background queue. For `.ico` paths up to 256 pixels it is a real Windows icon file (ImageIO's ICO
-  encoder); otherwise PNG data is written whatever the extension — the Image meter recognises both from the content.
+- Windows (Rainmeter): the child measure delivers the item's icon in memory when `IconPath` is omitted (Rainmeter 5.0), or saves it to `IconPath` when set, at IconSize (16 / 32 / 48 / 256 pixels) for an Image meter to show.
+- Mac (Deskset): the Finder icon of the file or folder (NSWorkspace), rendered at that pixel size on a background queue. When `IconPath` is omitted, the rendered PNG bytes stay in memory under a `fileview-icon:` virtual path without writing into the skin folder; when `IconPath` is set, the file is written atomically (as a real Windows `.ico` file for `.ico` paths up to 256 pixels, else PNG data — the Image meter recognises all of them).
   Missing folders on the IconPath are created. A symbolic link or Finder alias is followed first, so its icon is the
   original's, without Finder's arrow (see "Icons of links and aliases" in `plugins.md`).
 - Why: macOS icons come from NSWorkspace; `.ico` is kept so the path the skin expects exists.

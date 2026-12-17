@@ -265,7 +265,7 @@ does not restore its previous playback queue.
 - Status: identical / emulated
 
 ### Commands (`!CommandMeasure`)
-- Windows (Rainmeter): Play, Pause, PlayPause, Stop, Next, Previous, OpenPlayer, ClosePlayer, TogglePlayer,
+- Windows (Rainmeter): Play, Pause, PlayPause / TogglePlay (`!NowPlaying:TogglePlay`), Stop, Next, Previous, OpenPlayer, ClosePlayer, TogglePlayer,
   SetPosition n / +n / -n (percent), SetRating 0–5, SetShuffle 1/0/-1, SetRepeat 1/0/-1, SetVolume n / +n / -n.
 - Mac (Deskset): all of them, sent to the player being shown (commands on child measures work too). Values are clamped
   (position 0–100 %, volume 0–100, rating 0–5); relative values use the current state; arguments may be formulas

@@ -84,7 +84,11 @@ enum LayoutStateCodec {
             if let group = state.dragGroup { set("DragGroup", group) }
             // Zoom is the native Rainmeter 5.0 percentage. Do not invent a ZoomFactor layout key.
             if let percent = state.zoomOverridePercent {
-                set("Zoom", String(percent))
+                if let expr = state.zoomExpression, state.zoomExpressionPercent == percent {
+                    set("Zoom", expr)
+                } else {
+                    set("Zoom", String(percent))
+                }
             } else {
                 section.entries.removeAll { $0.key.caseInsensitiveCompare("Zoom") == .orderedSame }
             }
@@ -93,7 +97,9 @@ enum LayoutStateCodec {
         return result
     }
 
-    static func decode(_ document: IniDocument, library: [SkinConfig]) -> LayoutState {
+    static func decode(_ document: IniDocument, library: [SkinConfig],
+                       screens: [SkinScreen]? = nil) -> LayoutState {
+        let resolvedScreens = screens ?? EnvironmentStore.shared.environment(windowFrame: nil).screens
         var result = LayoutState(skins: [:], order: [])
         if let section = document.section(named: "Rainmeter") { result.rainmeterOptions = options(in: section) }
         if let section = document.section(named: "TrayMeasure") { result.trayMeasureOptions = options(in: section) }
@@ -106,13 +112,14 @@ enum LayoutStateCodec {
             guard !parts.isEmpty, parts.allSatisfy({ LayoutStore.isValidName(String($0)) }),
                   !result.order.contains(where: { $0.caseInsensitiveCompare(config) == .orderedSame }) else { continue }
             func value(_ key: String) -> Double? {
-                section[key].flatMap(OptionValue.number).flatMap { $0.isFinite ? $0 : nil }
+                section[key].flatMap { evaluateConfigNumber($0, screens: resolvedScreens) }
+                    .flatMap { $0.isFinite ? $0 : nil }
             }
             func integer(_ key: String, _ fallback: Int, range: ClosedRange<Double>) -> Int {
                 value(key).map { Int(min(max($0.rounded(.towardZero), range.lowerBound), range.upperBound)) } ?? fallback
             }
             func flag(_ key: String, _ fallback: Bool) -> Bool { value(key).map { $0 != 0 } ?? fallback }
-            let active = max(0, configInteger(section["Active"]))
+            let active = max(0, configInteger(section["Active"], screens: resolvedScreens))
             let files = library.first { $0.name.caseInsensitiveCompare(config) == .orderedSame }.map(variants) ?? []
             var state = SkinState(file: active > 0 && active <= files.count ? files[active - 1] : "")
             state.active = active > 0
@@ -133,11 +140,17 @@ enum LayoutStateCodec {
             state.startHidden = flag("StartHidden", false)
             state.autoSelectScreen = flag("AutoSelectScreen", false)
             state.alphaValue = integer("AlphaValue", 255, range: 0...255)
-            state.loadOrder = configInteger(section["LoadOrder"])
+            state.loadOrder = configInteger(section["LoadOrder"], screens: resolvedScreens)
             state.fadeDuration = integer("FadeDuration", 250, range: 0...Double(SkinState.maxFadeDuration))
             state.onHover = integer("OnHover", 0, range: 0...3)
-            state.zoomOverridePercent = section["Zoom"].map {
-                min(max(configInteger($0, fallback: 100), 10), 500)
+            if let rawZoom = section["Zoom"] {
+                let pct = min(max(configInteger(rawZoom, fallback: 100, screens: resolvedScreens), 10), 500)
+                state.zoomOverridePercent = pct
+                let trimmedZoom = rawZoom.trimmingCharacters(in: .whitespacesAndNewlines)
+                if trimmedZoom.hasPrefix("(") {
+                    state.zoomExpression = rawZoom
+                    state.zoomExpressionPercent = pct
+                }
             }
             result.skins[config] = state
             result.order.append(config)
@@ -159,13 +172,14 @@ enum LayoutStateCodec {
         section.entries.reduce(into: [:]) { $0[$1.key] = $1.value }
     }
 
-    /// Integer settings use a decimal prefix, or a parenthesized formula truncated toward zero.
-    static func configInteger(_ value: String?, fallback: Int = 0) -> Int {
+    /// Integer settings use a decimal prefix, or a parenthesized formula truncated toward zero (with primary-display
+    /// built-in variables such as `[$DisplayW]` and `#SCREENAREAWIDTH#`).
+    static func configInteger(_ value: String?, fallback: Int = 0, screens: [SkinScreen]? = nil) -> Int {
         guard let value else { return fallback }
         let text = value.trimmingCharacters(in: .whitespacesAndNewlines)
         let number: Double?
         if text.hasPrefix("(") {
-            number = OptionValue.number(text)
+            number = evaluateConfigNumber(text, screens: screens)
         } else {
             let bytes = Array(text.utf8)
             var end = bytes.first == 0x2B || bytes.first == 0x2D ? 1 : 0
@@ -177,6 +191,108 @@ enum LayoutStateCodec {
         }
         guard let number, number.isFinite else { return fallback }
         return Int(min(max(number.rounded(.towardZero), Double(Int32.min)), Double(Int32.max)))
+    }
+
+    /// Evaluates a numeric setting or parenthesized formula in `Rainmeter.ini`, resolving primary-display variables
+    /// (`[$DisplayW]`, `$DisplayW`, `#SCREENAREAWIDTH#`, `#WORKAREAWIDTH#`, etc.).
+    static func evaluateConfigNumber(_ raw: String, screens: [SkinScreen]? = nil) -> Double? {
+        let list: [SkinScreen] = {
+            let candidate = screens ?? EnvironmentStore.shared.environment(windowFrame: nil).screens
+            return candidate.isEmpty
+                ? [SkinScreen(area: SkinRect(width: 1920, height: 1080),
+                              workArea: SkinRect(width: 1920, height: 1080))]
+                : candidate
+        }()
+        let expanded = expandDisplayTokens(raw, screens: list)
+        return Formula.number(expanded) { name in
+            displayVariableValue(name, screens: list)
+        }
+    }
+
+    private static func expandDisplayTokens(_ text: String, screens: [SkinScreen]) -> String {
+        guard text.contains("#") || text.contains("[") else { return text }
+        var out = ""
+        out.reserveCapacity(text.count)
+        var i = text.startIndex
+        while i < text.endIndex {
+            if text[i] == "#" {
+                let after = text.index(after: i)
+                if let end = text[after...].firstIndex(of: "#"),
+                   let v = displayVariableValue(String(text[after..<end]), screens: screens) {
+                    out.append(NumberFormatting.plain(v, maxDecimals: 6))
+                    i = text.index(after: end)
+                    continue
+                }
+            } else if text[i] == "[" {
+                let after = text.index(after: i)
+                if let end = text[after...].firstIndex(of: "]"),
+                   let v = displayVariableValue(String(text[after..<end]), screens: screens) {
+                    out.append(NumberFormatting.plain(v, maxDecimals: 6))
+                    i = text.index(after: end)
+                    continue
+                }
+            }
+            out.append(text[i])
+            i = text.index(after: i)
+        }
+        return out
+    }
+
+    static func displayVariableValue(_ rawName: String, screens: [SkinScreen]) -> Double? {
+        let trimmed = rawName.trimmingCharacters(in: .whitespaces)
+        guard !trimmed.isEmpty, !screens.isEmpty else { return nil }
+        let base: String
+        let monitorIndex: Int?
+        if let at = trimmed.lastIndex(of: "@") {
+            let suffix = trimmed[trimmed.index(after: at)...]
+            guard let n = Int(suffix), n >= 0 else { return nil }
+            monitorIndex = n
+            base = String(trimmed[..<at]).lowercased()
+        } else {
+            monitorIndex = nil
+            base = trimmed.lowercased()
+        }
+        let primary = screens[0]
+        let virtualArea: SkinRect = {
+            var minX = primary.area.x, minY = primary.area.y
+            var maxX = primary.area.x + primary.area.width
+            var maxY = primary.area.y + primary.area.height
+            for s in screens.dropFirst() {
+                minX = min(minX, s.area.x)
+                minY = min(minY, s.area.y)
+                maxX = max(maxX, s.area.x + s.area.width)
+                maxY = max(maxY, s.area.y + s.area.height)
+            }
+            return SkinRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
+        }()
+        let targetScreen: SkinScreen = {
+            guard let idx = monitorIndex, idx >= 1 else { return primary }
+            return idx <= screens.count ? screens[idx - 1] : primary
+        }()
+        let targetArea = (monitorIndex == 0) ? virtualArea : targetScreen.area
+        let targetWork = (monitorIndex == 0) ? virtualArea : targetScreen.workArea
+        switch base {
+        case "$displayx", "displayx", "screenareax": return targetArea.x
+        case "$displayy", "displayy", "screenareay": return targetArea.y
+        case "$displayw", "displayw", "screenareawidth": return targetArea.width
+        case "$displayh", "displayh", "screenareaheight": return targetArea.height
+        case "$displayworkareax", "displayworkareax", "workareax": return targetWork.x
+        case "$displayworkareay", "displayworkareay", "workareay": return targetWork.y
+        case "$displayworkareaw", "displayworkareaw", "workareawidth": return targetWork.width
+        case "$displayworkareah", "displayworkareah", "workareaheight": return targetWork.height
+        case "pworkareax": return primary.workArea.x
+        case "pworkareay": return primary.workArea.y
+        case "pworkareawidth": return primary.workArea.width
+        case "pworkareaheight": return primary.workArea.height
+        case "vscreenareax": return virtualArea.x
+        case "vscreenareay": return virtualArea.y
+        case "vscreenareawidth": return virtualArea.width
+        case "vscreenareaheight": return virtualArea.height
+        case "$displaydpifactor", "displaydpifactor": return targetScreen.dpiFactor
+        case "$displaydpi", "displaydpi": return (96.0 * targetScreen.dpiFactor).rounded()
+        case "monitors", "$displaycount", "displaycount": return Double(screens.count)
+        default: return nil
+        }
     }
 
     private static func number(_ value: Double) -> String {

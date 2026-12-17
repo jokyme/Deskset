@@ -1078,16 +1078,17 @@ Contents: 1. Layout and window size · 2. Text and fonts · 3. Options, skin lan
   (meters and measures), `[%EnvVar]` and (`SyntaxVersion=1`) `%EnvVar%`, `[$Skin…]`, `[$Display…]` / `[$DisplayDevice…@N]`, unbracketed
   measure names and `$Skin…`/`$Display…` variables in formulas, `!WriteKeyValue` `#CRLF#` expansion,
   `Group=a|b` / `Group=a&b`, 2-argument `[!SetOption Option Value]`, `!CommandMeasureGroup`, `!SetUpdate`,
-  `!ForceEnableVisibleMode`, `!SetZoomFactor` / `!SetZoomFactorGroup`, colon-namespaced bangs (`!Skin:…`, `!TextEdit:…`, `!Loop:Reset`, `!ActionTimer:Execute/Stop`,
+  `!ForceEnableVisibleMode`, `!SetZoomFactor` / `!SetZoomFactorGroup`, colon-namespaced bangs (`!Skin:…`, cross-skin `!Skin:<Namespace>:<Command>`, `!TextEdit:…`, `!Loop:Reset`, `!ActionTimer:Execute/Stop`,
   `!RunCommand:Run/Close/Kill`, `!WebParser:Refetch/ClearResults` (retaining legacy `!WebParser:UpdateData/ResetData`),
-  `!RecycleManager:EmptyBin/EmptyBinSilent/OpenBin`, `!Audio:…`, `!NowPlaying:…`, `!Mouse:StartCapture/StopCapture`,
-  `!WindowMessage:Send`), `Measure=AudioLevel` `OnAudioStartAction` / `OnAudioEndAction`, `Measure=DragDrop` (`Action=Path|Move|Copy|Shortcut|Delete`, `Path`, `Silent`,
-  `ReplaceIfExists`, `ProcessAllFiles` / `$FileNr$`, `Parent`, `Bounds`, `OnDropAction` / `OnEnterAction` /
-  `OnLeaveAction` / `OnOverAction` / `[$File]`), `Measure=UsageMonitor` initial sampling before `UpdateDivider`,
+  `!RecycleManager:EmptyBin/EmptyBinSilent/OpenBin`, `!Audio:…` (including signed relative `!Audio:SetVolume` keeping mute and signed `!Audio:SetOutputIndex`), `!NowPlaying:TogglePlay` / `!NowPlaying:…`, `!Mouse:StartCapture/StopCapture`,
+  `!WindowMessage:Send`), `Measure=AudioLevel` `OnAudioStartAction` / `OnAudioEndAction`, `Measure=DragDrop` (`Action=None|Move|Copy|Shortcut|Delete`, `Path`, `Silent`,
+  `OverrideExisting` / `ReplaceIfExists`, `ProcessAllFiles` / `$FileNr$`, `Parent`, `Bounds`, `OnDropAction` / `OnDroppedAction` / `OnEnterAction` /
+  `OnLeaveAction` / `OnOverAction` / `[$File]`, folder `$Type$=folder`, screen `$MouseX$`/`$MouseY$`), `Measure=UsageMonitor` initial sampling before `UpdateDivider` and `Process V2` `Rollup=1`,
   NowPlaying `.webp` / `.avif` / `.ogg` cover decoding, `NumberConversionFormat=Locale` (`String` / `Registry` / `WebParser`),
   `TimeStampFormat` ISO 8601 tokens (`%F`, `%g`, `%G`, `%u`, `%V`, `%z`, `%Z`) and week/ordinal dates, Calc `UseRandomSeed`,
-  Loop `ResetValue`, WebParser `JsonPointer` / `Header` / `UrlEncode`, `Meter=SVG` (`SVGImage`, `Attribute` / `Attribute2…`,
-  `[Meter:Attribute(selector, attr)]`), `Meter=TextEdit` (`[$Input]`, `[$Input:MatchN]`, `!TextEdit:*`),
+  Loop `ResetValue`, WebParser `JsonPointer` / `Header` / `UrlEncode`, `Meter=SVG` (`SVGImage`, `PreserveAspectRatio`, `Attribute` / `Attribute2…`,
+  `[Meter:Attribute(selector, attr)]`), `Meter=TextEdit` (`[$Input]`, `[$Input:MatchN]`, `!TextEdit:*`, `Shift+Enter`, default `FocusBorderWidth=1` / `FocusBorderColor=0,0,0,0`),
+  `Meter=Line` (`AutoScale=1` with `ScaleN`, `MiterLimit`), `[Rainmeter]` `BackgroundMode=2` `BackgroundMargins` and `UpdateMode` deprecation warning,
   `StringAlign=Justify…`, and Shape `LineJoin`.
 - Mac (Deskset): the above are implemented (including display-occlusion detection for `Invisible` / `OnVisibilityChangeAction`,
   built-in `Measure=` aliases for former plugins alongside `Measure=Plugin`, and Skin Studio schema/highlighter/diagnostic

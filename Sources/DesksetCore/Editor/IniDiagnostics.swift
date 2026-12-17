@@ -400,7 +400,7 @@ private struct Checker {
             }
             // `%1`: the name comes from the meter's measure while it runs.
             if isImage, !value.isEmpty, !value.contains("["), !value.contains("#"), !value.contains("%"),
-               !value.lowercased().hasPrefix("sf:") {
+               !value.lowercased().hasPrefix("sf:"), !value.lowercased().hasPrefix(FileViewIcons.memoryPrefix) {
                 let imagePath = options.first { $0.key.lowercased() == "imagepath" }
                     .map { resolve($0.value, in: meter.name) } ?? ""
                 let path = skin.imageFilePath(value, imagePath: imagePath)

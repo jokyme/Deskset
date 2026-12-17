@@ -149,7 +149,7 @@ by the 15 tested packages.
 | AdvancedCPU (deprecated) | emulated | Per-process CPU time in Windows' 100 ns units; other users' processes are summed as one process named `System` |
 | AudioLevel | emulated | Core Audio process tap (system audio, only while another app plays sound) or input device; RMS, Peak, FFT, Bands; `OnAudioStartAction` / `OnAudioEndAction`; missed playback notifications are checked once a second, listeners rebuilt after sleep; permission changes are watched from the first tap; `Type=MacPermission` tells a missing permission |
 | CoreTemp | emulated | Temperatures, clocks, power and voltage from the Mac's sensors (a core's temperature is its cluster's on Apple silicon); nominal TjMax; `Tdp` 0; see [§9.3](#93-hardware-sensors-coretemp-speedfan-msi-afterburner-macsensors) |
-| DragDrop | emulated | `Action=Path\|Move\|Copy\|Shortcut\|Delete`, `Path`, `Bounds`, parent options, multiple files, drag actions (`OnOverAction` 20 ms timer / `[$File]`); shortcuts are symbolic links and Delete uses the macOS Trash |
+| DragDrop | emulated | `Action=None\|Move\|Copy\|Shortcut\|Delete` (legacy `Path` accepted), `Path`, `OverrideExisting` (`ReplaceIfExists`), `Bounds`, parent options, multiple files, drag actions (`OnDropAction`/`OnDroppedAction`, `OnOverAction` 20 ms timer, folder `$Type$=folder`, screen `$MouseX$`/`$MouseY$`, `[$File]`); shortcuts are symbolic links and Delete uses the macOS Trash |
 | FileView | partial | Finder-like listing and icons; `ContextMenu` can only reveal the item in Finder |
 | FolderInfo | emulated | Background scans; Mac hidden / system files |
 | InputText | emulated | Native text field in a non-activating panel; works even on Stay Topmost skins |
@@ -735,16 +735,16 @@ and from judgment calls where the manual is silent. Detailed notes: [`compat/eng
 - **Status:** not supported (fallback)
 
 #### Rainmeter 5.0 measure options (`DragDrop`, `NumberConversionFormat`)
-- **Windows:** Rainmeter 5.0 builds in `Measure=DragDrop` (the former Drag&Drop plugin: `Action=Path|Move|Copy|Shortcut|Delete`,
-  `Path`, `Silent`, `ReplaceIfExists`, `ProcessAllFiles` with `$FileNr$` and `[$File]`, `Parent` and `Bounds` on child measures,
+- **Windows:** Rainmeter 5.0 builds in `Measure=DragDrop` (the former Drag&Drop plugin: `Action=None|Move|Copy|Shortcut|Delete`,
+  `Path`, `Silent`, `OverrideExisting`, `ProcessAllFiles` with `$FileNr$` and `[$File]`, `Parent` and `Bounds` on child measures,
   `OnDropAction` / `OnEnterAction` / `OnLeaveAction` / `OnOverAction`; `FancyRenderer` was removed) and `NumberConversionFormat=Locale` on
   String, Registry and WebParser measures (numbers read in the Windows regional format, e.g. `1.234,56` as 1234.56).
-- **Mac:** both supported (`Plugin=Drag&Drop` / `Plugin=DragDrop` too); files are dropped from Finder. `Shortcut` makes a
+- **Mac:** both supported (`Plugin=Drag&Drop` / `Plugin=DragDrop`, `Action=Path`, `ReplaceIfExists`, `OnDroppedAction` and legacy `$FileName$`/`$FileDirectory$`/`$FileType$`/`$FilePath$` tokens too); files are dropped from Finder. Folder drops report `$Type$=folder` and preserve full folder names in `$Name$`; `$MouseX$` / `$MouseY$` report screen coordinates. `Shortcut` makes a
   symbolic link instead of a `.lnk`, `Delete` moves the item to the Trash; `FancyRenderer` is ignored with a log line.
   Delete asks for confirmation unless `Silent=1`; cancelling leaves the files untouched. Confirmation stays above
   desktop skins without changing their saved window position. A multi-file drop asks once
   for the files selected by `ProcessAllFiles`. Copy, Move and Shortcut create missing destination folders and honor
-  `ReplaceIfExists`; identical items and recursive folder destinations are left untouched. Replacements preserve the
+  `OverrideExisting` (`ReplaceIfExists`); identical items and recursive folder destinations are left untouched. Replacements preserve the
   previous item if preparing or installing the new item fails. Hosts without a window decline deletion confirmation.
   `NumberConversionFormat=Locale` uses the number format of macOS Language & Region.
 - **Why:** the Mac has no `.lnk` shortcuts and no Windows regional settings.
@@ -1519,7 +1519,7 @@ window, config and app bangs. Details: [`compat/app.md`](compat/app.md).
   (<https://docs.rainmeter.net/manual/user-interface/about/>).
 - **Mac:** Debug uses a standalone 5-tab native window (`Log` showing initial 50 messages with SF Symbol severity icons;
   `Skins` showing Measures, Variables, Meters and Watch with `Edit measure`/`Edit meter`/`Edit variable` jumps and `⌘R`/Ctrl-R/F5 refresh;
-  `Plugins` excluding promoted 5.0 built-in measures; `Display`; and `Network` containing **Reset statistics**), while **About** lives on the `About Deskset` pane inside the Settings window (opened from the app/menu bar/skin menus and `!About`). Settings → Debug & Log also provides a **Developer mode** toggle (on by default) to hide developer actions from skin context menus unless Option is held when right-clicking.
+  `Plugins` excluding promoted 5.0 built-in measures; `Display`; and `Network` containing **Reset statistics**), while **About** lives on the `About Deskset` pane inside the Settings window (opened from the app/menu bar/skin menus and `[!About Version]`; `[!About]` with no argument or diagnostic tab names opens `Debug`). Holding Shift in the menu bar panel switches `Quit Deskset` to `Restart Deskset`. Settings → Debug & Log also provides a **Developer mode** toggle (on by default) to hide developer actions from skin context menus unless Option is held when right-clicking.
   `UITheme` (`0`, `1`, `2`) applies live across windows, alerts, menus and skin tooltips.
   Log starts with 20 recent entries, adds new messages at the top, filters only future messages, clears only the panel
   and copies selected message text with Command-C. The existing 2,000-entry history limit also bounds this panel.
@@ -1853,9 +1853,8 @@ paths and a few functions that have no Mac meaning. Details: [`compat/lua.md`](c
 - **Status:** emulated
 
 #### Deprecated API (`PROPERTIES`, `GetStringValue()`, `GetValue()`, `tolua.cast`, `SetText`)
-- **Windows:** deprecated but still supported.
-- **Mac:** all work (`PROPERTIES` filled from the measure's options, the global functions supply values when
-  `Update()` returns nothing, `tolua.cast(x)` returns `x`, `Meter:SetText(t)` = `!SetOption Meter Text t`).
+- **Windows:** deprecated; `PROPERTIES` and global `GetStringValue()` / `GetValue()` remain supported only for legacy non-Unicode scripts under `SyntaxVersion=1` (disabled under `SyntaxVersion=2` or when the script file starts with a Unicode BOM).
+- **Mac:** matches that rule (`PROPERTIES` filled from the measure's options and global `GetValue()` / `GetStringValue()` fallbacks run only when `SyntaxVersion < 2` and the script file has no UTF-8/UTF-16 BOM; `tolua.cast(x)` returns `x`, `Meter:SetText(t)` = `!SetOption Meter Text t`). Note: Deskset also keeps `string.uc*` available to BOM-less scripts as a backward-compatible superset.
 - **Why:** keeps old scripts working (judgment call on the exact old behaviour).
 - **Skin impact:** none expected.
 - **Status:** emulated
@@ -2320,11 +2319,11 @@ Intel Macs are untested.
 
 #### FileView
 - **Windows:** a parent measure lists a folder (default "This PC"); children read items by Index; commands
-  FollowPath, Open, PreviousFolder, ContextMenu, Properties; Type=Icon writes `.ico` files.
+  FollowPath, Open, PreviousFolder, ContextMenu, Properties; `Type=Icon` delivers icons in memory when `IconPath` is omitted, or writes to `IconPath` when set.
 - **Mac:** the same model; the default path is `/Volumes/` (the mounted volumes); Finder-like order (`..`, folders,
-  files; natural name sort); FileDate in the user's locale; paths use `/`. `Type=Icon` writes Finder's icon at IconSize
-  in the background, as a real `.ico` file for `.ico` paths up to 256 px and as PNG data otherwise (the Image meter
-  reads both), creating missing folders on IconPath. A symbolic link or Finder alias gets the icon of the item it
+  files; natural name sort); FileDate in the user's locale; paths use `/`. `Type=Icon` renders Finder's icon at IconSize
+  in the background: kept in memory (`fileview-icon:` virtual path) when `IconPath` is omitted so the skin directory is not written to, or written as a real `.ico` file for `.ico` `IconPath` targets up to 256 px and as PNG data otherwise (the Image meter
+  reads all of them), creating missing folders on `IconPath`. A symbolic link or Finder alias gets the icon of the item it
   leads to, without Finder's arrow (one that cannot be followed keeps its own icon). ContextMenu reveals the item in
   Finder (another app's Finder context menu cannot be shown); Properties opens Finder's Get Info window (Automation
   permission).
@@ -2370,7 +2369,7 @@ Intel Macs are untested.
   or with `RelativeToSkin=0` to "the monitor's top-left corner".
 - **Mac:** the same actions: Down / Up / DoubleClick of all five buttons, the scroll actions, MouseMoveAction (also as
   `MoveAction`), the drag actions, and MouseOverAction / MouseLeaveAction when the pointer comes over / leaves the skin.
-  A double click runs the DoubleClick action, then the Down action. RelativeToSkin=0 gives screen coordinates from the
+  A double click runs the DoubleClick action when set, falling back to the corresponding Down action when DoubleClick is empty. RelativeToSkin=0 gives screen coordinates from the
   primary screen's top-left corner; `$MouseX:%$` / `$MouseY:%$` are not replaced. The value is 0.
 - **Why:** judgment for the hover actions ("all action options") and for "the monitor".
 - **Skin impact:** none expected.
@@ -2402,15 +2401,14 @@ Intel Macs are untested.
 - **Skin impact:** none expected.
 - **Status:** emulated
 
-#### UpdateRate and options of older versions
-- **Windows:** version 3.0 documented `UpdateRate` (default 20) as "the interval (in milliseconds) for executing the
-  plugin's move and drag actions", and `NeedsFocus`; later versions dropped both. Versions 2.x were a plugin named
+#### Delay / UpdateRate and options of older versions
+- **Windows:** Rainmeter 5.0 `Measure=Mouse` documents `Delay` (default 16 ms; legacy version 3.0 `UpdateRate`) as the interval in milliseconds for executing move and drag actions. Older versions also had `NeedsFocus`; versions 2.x were a plugin named
   Slider.
-- **Mac:** move and drag actions run at most once per UpdateRate milliseconds (0 = every move); the newest waiting
+- **Mac:** move and drag actions run at most once per `Delay` (or legacy `UpdateRate`, default 16) milliseconds (0 = every move); the newest waiting
   position runs when the interval ends or before the measure's next other action, so a release comes after the final
-  drag position. NeedsFocus is ignored. `Plugin=Slider` is a measure of its own (§9.9).
+  drag position. Invalid `CaptureOverlayCursorName` values log an error and fall back to `ARROW`. NeedsFocus is ignored. `Plugin=Slider` is a measure of its own (§9.9, keeping its 20 ms default).
 - **Why:** the documented meaning; it also spares skins whose drag action writes a file on every move.
-- **Skin impact:** at most 50 move / drag actions a second by default. A measure with NeedsFocus=1 also acts while its
+- **Skin impact:** at most ~62 move / drag actions a second by default (`Delay=16`). A measure with NeedsFocus=1 also acts while its
   skin does not have the focus.
 - **Status:** partial
 

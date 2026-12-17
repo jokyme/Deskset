@@ -346,6 +346,7 @@ public final class FolderInfoMeasure: Measure, PluginLifecycle {
 /// onto the skin (`https://docs-v5.rainmeter.net/manual/measures/dragdrop/`).
 public final class DragDropMeasure: Measure, PluginLifecycle {
     public enum DropAction: String {
+        case none = "none"
         case path = "path"
         case move = "move"
         case copy = "copy"
@@ -353,7 +354,7 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
         case delete = "delete"
     }
 
-    private var dropAction: DropAction = .path
+    private var dropAction: DropAction = .none
     private var targetPath = ""
     private var silent = false
     private var replaceIfExists = false
@@ -409,9 +410,9 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
             parentName = nil
         }
         let parent = parentName.flatMap { skin.measure(named: $0) as? DragDropMeasure }
-        let rawAction = string("Action", parent?.dropAction.rawValue ?? "Path")
+        let rawAction = string("Action", parent?.dropAction.rawValue ?? "None")
             .trimmingCharacters(in: .whitespaces).lowercased()
-        dropAction = DropAction(rawValue: rawAction) ?? .path
+        dropAction = DropAction(rawValue: rawAction) ?? .none
         let rawPath = string("Path").trimmingCharacters(in: .whitespaces)
         if !rawPath.isEmpty {
             targetPath = PluginPaths.resolve(rawPath, skin: skin)
@@ -419,10 +420,16 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
             targetPath = parent?.targetPath ?? ""
         }
         silent = bool("Silent", parent?.silent ?? false)
-        replaceIfExists = bool("ReplaceIfExists", parent?.replaceIfExists ?? false)
+        if let s = option("OverrideExisting"), !s.trimmingCharacters(in: .whitespaces).isEmpty {
+            replaceIfExists = bool("OverrideExisting", parent?.replaceIfExists ?? false)
+        } else {
+            replaceIfExists = bool("ReplaceIfExists", parent?.replaceIfExists ?? false)
+        }
         processAllFiles = bool("ProcessAllFiles", parent?.processAllFiles ?? false)
         boundsSpec = string("Bounds").trimmingCharacters(in: .whitespaces)
-        onDropAction = actionOption("OnDropAction")
+        let primaryDrop = actionOption("OnDropAction")
+        onDropAction = primaryDrop.trimmingCharacters(in: .whitespaces).isEmpty
+            ? actionOption("OnDroppedAction") : primaryDrop
         onEnterAction = actionOption("OnEnterAction")
         onLeaveAction = actionOption("OnLeaveAction")
         onOverAction = actionOption("OnOverAction")
@@ -559,7 +566,7 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
 
     private func performFileOperation(on file: String) {
         switch dropAction {
-        case .path:
+        case .none, .path:
             break
         case .copy, .move, .shortcut:
             guard !targetPath.isEmpty else { return }
@@ -616,20 +623,34 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
 
     private func runDragAction(_ action: String, file: String, fileNr: Int, x: Double, y: Double) {
         guard !action.trimmingCharacters(in: .whitespaces).isEmpty else { return }
-        let trimmedFile = file.hasSuffix("/") && file.count > 1 ? String(file.dropLast()) : file
+        let hasTrailingSep = (file.hasSuffix("/") || file.hasSuffix("\\")) && file.count > 1
+        let trimmedFile = hasTrailingSep ? String(file.dropLast()) : file
+        var isDirFlag: ObjCBool = false
+        let isFolder = hasTrailingSep
+            || (!trimmedFile.isEmpty
+                && FileManager.default.fileExists(atPath: skin.readablePath(trimmedFile), isDirectory: &isDirFlag)
+                && isDirFlag.boolValue)
         let ns = trimmedFile as NSString
         let fullName = ns.lastPathComponent
-        let ext = ns.pathExtension
-        let baseName = ext.isEmpty ? fullName : (fullName as NSString).deletingPathExtension
+        let ext = isFolder ? "folder" : ns.pathExtension
+        let baseName = (isFolder || ext.isEmpty) ? fullName : (fullName as NSString).deletingPathExtension
         let directory = ns.deletingLastPathComponent
+        let win = skin.freshWindowFrame()
+        let zoom = skin.effectiveZoomFactor
+        let screenX = Int((win.x + x * zoom).rounded())
+        let screenY = Int((win.y + y * zoom).rounded())
         let expanded = Self.substituteEventTokens(action, values: [
             "name": baseName,
+            "filename": baseName,
             "directory": directory,
+            "filedirectory": directory,
             "type": ext,
+            "filetype": ext,
             "file": file,
+            "filepath": file,
             "filenr": "\(fileNr)",
-            "mousex": "\(Int(x.rounded()))",
-            "mousey": "\(Int(y.rounded()))",
+            "mousex": "\(screenX)",
+            "mousey": "\(screenY)",
         ])
         skin.execute(expanded, from: self)
     }
@@ -642,7 +663,7 @@ public final class DragDropMeasure: Measure, PluginLifecycle {
             if text[i] == "$" {
                 let after = text.index(after: i)
                 if let end = text[after...].firstIndex(of: "$"),
-                   text.distance(from: after, to: end) <= 12 {
+                   text.distance(from: after, to: end) <= 16 {
                     let key = text[after..<end].lowercased()
                     if let replacement = values[key] {
                         out.append(replacement)

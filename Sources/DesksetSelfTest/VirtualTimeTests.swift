@@ -856,8 +856,8 @@ private func runBackgroundWorkTests(_ t: TestRunner) {
         t.equal(ping.value, 42, "Ping: the scripted 42 ms (a documentation address, never reached)")
         t.equal(skin.variable("Pinged"), "1")
         let icon = skin.measure(named: "Icon") as! FileViewMeasure
-        t.equal(icon.stringValue, skin.directory.appendingPathComponent("icon1.ico").path,
-                "FileView's icon: scripted, in the same step (queued for now by the listing)")
+        t.check(FileViewIcons.isMemoryPath(icon.stringValue),
+                "FileView's icon: scripted in memory, in the same step (queued for now by the listing)")
         t.equal(iconWrites, 0, "the system's icons were never asked for")
 
         let reports = v.background.reports

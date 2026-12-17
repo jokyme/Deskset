@@ -273,12 +273,27 @@ public final class UsageMonitorMeasure: Measure, PluginLifecycle {
         var status = Status.counted
         /// After Percent and the lists.
         var values: [PerfValue] = []
-        /// Those above 0, highest first, ties by name (only when asked for: `ranks`).
+        /// Ranked highest first, ties by name (only when asked for: `ranks`; includes 0-value instances).
         var ranked: [PerfValue] = []
     }
 
     func ranking(_ all: [PerfValue], ranks: Bool) -> Ranking {
         var values = all
+        if spec?.category == .processV2, rollup {
+            var rolled: [PerfValue] = []
+            var seen: [String: Int] = [:]
+            for item in values {
+                let base = (item.name == "_Total" || item.name == "Idle" || item.name == "System")
+                    ? item.name : PerfCounters.stripProcessV2Suffix(item.name)
+                if let idx = seen[base] {
+                    rolled[idx].value += item.value
+                } else {
+                    seen[base] = rolled.count
+                    rolled.append(PerfValue(name: base, value: item.value))
+                }
+            }
+            values = rolled
+        }
         if percent {
             guard let total = values.first(where: { $0.name == "_Total" })?.value else {
                 return Ranking(status: .noTotal)
@@ -297,7 +312,7 @@ public final class UsageMonitorMeasure: Measure, PluginLifecycle {
         }
         var result = Ranking(values: values)
         if ranks {
-            result.ranked = values.filter { $0.value > 0 }.sorted {
+            result.ranked = values.sorted {
                 $0.value != $1.value ? $0.value > $1.value : $0.name < $1.name
             }
         }
@@ -337,12 +352,12 @@ public final class UsageMonitorMeasure: Measure, PluginLifecycle {
             let avg = values.isEmpty ? 0 : values.reduce(0) { $0 + $1.value } / Double(values.count)
             return (avg, avg != 0 ? "Average" : "")
         case -2:
-            return (Double(values.count), values.isEmpty ? "" : "Count")
+            return (Double(values.count), "Count")
         default:
             let sorted = ranking.ranked
             guard index - 1 < sorted.count else { return (0, "") }
             let v = sorted[index - 1]
-            return (v.value, label(v))
+            return (v.value, v.value == 0 ? "" : label(v))
         }
     }
 

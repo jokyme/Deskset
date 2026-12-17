@@ -48,6 +48,7 @@ public final class SliderMeasure: MouseMeasure, SkinOutsidePointerObserver {
     var isHoldWaiting: Bool { holdTimer != nil }
 
     static let defaultHoldDelay = 300.0
+    static let defaultMoveRate = 20.0
     /// A day: a longer hold never happens.
     static let maxHoldDelay = 86_400_000.0
 
@@ -68,6 +69,7 @@ public final class SliderMeasure: MouseMeasure, SkinOutsidePointerObserver {
         // Version 2's actions are version 3's actions of one button (version 3's own options are not read); move and
         // drag keep the default 20 ms interval.
         var s = Settings()
+        s.moveInterval = SliderMeasure.defaultMoveRate / 1000
         s.eventActions[button.downKind] = action("ClickAction")
         s.eventActions[button.upKind] = action("ReleaseAction")
         s.moveAction = action("MoveAction") ?? ""

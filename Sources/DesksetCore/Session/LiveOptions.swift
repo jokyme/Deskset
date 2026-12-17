@@ -115,8 +115,8 @@ public enum LiveOptions {
                                     "maskimagename", "maskimagepath", "maskimageflip", "maskimagerotate",
                                     "macdecodesize"]),
         "bar": imageKeys().union(["barcolor", "barimage", "barorientation", "flip", "barborder"]),
-        "line": ["linecount", "linewidth", "linejoin", "horizontallines", "horizontallinecolor", "autoscale",
-                 "graphstart", "graphorientation", "flip", "transformstroke"],
+        "line": ["linecount", "linewidth", "linejoin", "miterlimit", "horizontallines", "horizontallinecolor",
+                 "autoscale", "graphstart", "graphorientation", "flip", "transformstroke"],
         "histogram": Set(["primarycolor", "secondarycolor", "bothcolor", "autoscale", "graphstart", "graphorientation",
                           "flip", "secondarymeasurename", "primaryimage", "secondaryimage", "bothimage"])
             .union(["primary", "secondary", "both"].flatMap { prefix in
@@ -132,7 +132,7 @@ public enum LiveOptions {
                                                                "bitmapextend", "bitmapdigits", "bitmapalign",
                                                                "bitmapseparation", "bitmaptransitionframes"]),
         "shape": [],
-        "svg": ["svgimage"],
+        "svg": ["svgimage", "preserveaspectratio"],
         "textedit": ["initialtext", "placeholdertext", "multiline", "submitonenter", "fontface", "fontweight",
                      "stringstyle", "fontsize", "fontcolor", "stringalign", "stringeffect", "fonteffectcolor",
                      "clipstring", "clipstringw", "clipstringh", "angle", "stringcase", "inputcase", "password",

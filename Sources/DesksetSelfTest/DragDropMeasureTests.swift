@@ -14,7 +14,7 @@ func runDragDropMeasureTests(_ t: TestRunner) {
         t.check(f.effects.records.isEmpty, "trash is not requested before an answer")
         t.equal(f.measure.stringValue, f.files[0])
         let folder = (f.files[0] as NSString).deletingLastPathComponent
-        t.equal(f.skin.variable("Dropped"), "1|first note|txt|\(folder)|\(f.files[0])|12|34")
+        t.equal(f.skin.variable("Dropped"), "1|first note|txt|\(folder)|\(f.files[0])|112|234")
         host.requests.first?.answer(false)
         host.requests.first?.answer(true)
         t.check(f.effects.records.isEmpty, "a cancelled answer cannot later be changed to approval")
@@ -262,7 +262,11 @@ private final class DragDropConfirmationHost: SkinHost {
         base.textSize(text, style: style, wrapWidth: wrapWidth, for: skin)
     }
     func imageSize(atPath path: String) -> (width: Double, height: Double)? { base.imageSize(atPath: path) }
-    func environment(for skin: Skin) -> SkinEnvironment { base.environment(for: skin) }
+    func environment(for skin: Skin) -> SkinEnvironment {
+        var env = base.environment(for: skin)
+        env.windowFrame = SkinRect(x: 100, y: 200, width: 300, height: 50)
+        return env
+    }
 }
 
 /// Reports either live or recording mode, but always records instead of invoking a filesystem closure.

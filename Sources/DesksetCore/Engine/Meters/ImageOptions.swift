@@ -167,6 +167,9 @@ public struct ImageOptions: Hashable, Sendable {
         if let symbolName = MacSymbol.symbolName(in: n) {
             return symbolName.isEmpty ? nil : MacSymbol(name: symbolName, style: symbol).path
         }
+        if FileViewIcons.isMemoryPath(n) {
+            return n
+        }
         let path = skin.imageFilePath(n, imagePath: imagePath)
         let last = (path as NSString).lastPathComponent
         let ext = (last as NSString).pathExtension.lowercased()

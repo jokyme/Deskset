@@ -139,7 +139,7 @@ WebParser、RecycleManager、MediaKey、NowPlaying、WiFiStatus）两种写法�
 | AdvancedCPU（已弃用） | 模拟实现 | 按 Windows 的 100 ns 单位给出各进程 CPU 时间；其他用户的进程合并为一个名为 `System` 的进程 |
 | AudioLevel | 模拟实现 | Core Audio 进程 tap（系统音频，只在其他 App 播放声音时）或输入设备；RMS、Peak、FFT、Bands；`OnAudioStartAction` / `OnAudioEndAction`；每秒核对播放状态以恢复漏掉的通知，睡眠唤醒后重建监听；首次 tap 即监听权限变化；`Type=MacPermission` 表示缺少哪个权限 |
 | CoreTemp | 模拟实现 | 温度、频率、功耗和电压来自 Mac 的传感器（Apple 芯片上各核心温度取其所在簇）；TjMax 为标称值；`Tdp` 为 0；见 §9.3 |
-| DragDrop（5.0 measure / 插件） | 模拟实现 | `Action=Path\|Move\|Copy\|Shortcut\|Delete`、`Path`、`Bounds`、父 measure 选项、多文件与拖动动作（`OnOverAction` 20 ms 计时器 / `[$File]`）；快捷方式为符号链接，Delete 移到 macOS 废纸篓 |
+| DragDrop（5.0 measure / 插件） | 模拟实现 | `Action=None\|Move\|Copy\|Shortcut\|Delete`（兼容 `Path`）、`Path`、`OverrideExisting`（`ReplaceIfExists`）、`Bounds`、父 measure 选项、多文件与拖动动作（`OnDropAction`/`OnDroppedAction`、`OnOverAction` 20 ms 计时器、文件夹 `$Type$=folder`、屏幕坐标 `$MouseX$`/`$MouseY$`、`[$File]`）；快捷方式为符号链接，Delete 移到 macOS 废纸篓 |
 | FileView | 部分支持 | 类似访达的列表和图标；`ContextMenu` 只能在访达中显示该项目 |
 | FolderInfo | 模拟实现 | 后台扫描；使用 Mac 的隐藏 / 系统文件规则 |
 | InputText | 模拟实现 | 非激活面板中的原生文本框；在 Stay Topmost 皮肤上也能用 |
@@ -657,11 +657,11 @@ WebParser、RecycleManager、MediaKey、NowPlaying、WiFiStatus）两种写法�
 - **状态：** 不支持（后备处理）
 
 #### Rainmeter 5.0 新增的 measure 选项（`DragDrop`、`NumberConversionFormat`）
-- **Windows：** Rainmeter 5.0 内置 `Measure=DragDrop`（原 Drag&Drop 插件；`Action=Path|Move|Copy|Shortcut|Delete`、`Path`、
-  `Silent`、`ReplaceIfExists`、`ProcessAllFiles` 与 `$FileNr$` / `[$File]`、子 measure 的 `Parent` 和 `Bounds`、`OnDropAction` /
+- **Windows：** Rainmeter 5.0 内置 `Measure=DragDrop`（原 Drag&Drop 插件；`Action=None|Move|Copy|Shortcut|Delete`、`Path`、
+  `Silent`、`OverrideExisting`、`ProcessAllFiles` 与 `$FileNr$` / `[$File]`、子 measure 的 `Parent` 和 `Bounds`、`OnDropAction` /
   `OnEnterAction` / `OnLeaveAction` / `OnOverAction`；`FancyRenderer` 已移除），以及 String、Registry、WebParser 的
   `NumberConversionFormat=Locale`（按 Windows 区域格式读取数字，例如把 `1.234,56` 读作 1234.56）。
-- **Mac：** 都支持（`Plugin=Drag&Drop` / `Plugin=DragDrop` 也可以），文件从访达拖到皮肤上即可。`Shortcut` 创建符号链接而不是
+- **Mac：** 都支持（同样兼容 `Plugin=Drag&Drop` / `Plugin=DragDrop`、`Action=Path`、`ReplaceIfExists`、`OnDroppedAction` 及 `$FileName$`/`$FileDirectory$`/`$FileType$`/`$FilePath$` 别名），文件从访达拖到皮肤上即可。拖入文件夹时 `$Type$` 为 `folder` 且 `$Name$` 保留完整文件夹名，`$MouseX$`/`$MouseY$` 为屏幕坐标。`Shortcut` 创建符号链接而不是
   `.lnk`，`Delete` 把项目移到废纸篓；`FancyRenderer` 被忽略并记录一行日志；`OnOverAction` 在区域内拖动期间按 20 ms 计时器执行。`NumberConversionFormat=Locale` 使用 macOS
   “语言与地区”中的数字格式。
 - **原因：** Mac 没有 `.lnk` 快捷方式和 Windows 的区域设置。
@@ -1286,7 +1286,7 @@ Deskset 自己的插件写在所属领域的插件里：MacSensors 与硬件传�
 #### About（Log、Skins、Plugins、Version）
 - **Windows：** About 的四个页面提供日志、活动皮肤的运行值、插件信息和版本/路径信息
   （<https://docs.rainmeter.net/manual/user-interface/about/>）。
-- **Mac：** Debug 使用独立的 5 页签原生窗口（`Log` 初始显示最近 50 条日志与 SF Symbols 状态图标；`Skins` 展示 Measures、Variables、Meters 与 Watch，并支持 `Edit measure` / `Edit meter` / `Edit variable` 与 `⌘R` / Ctrl-R / F5 刷新；`Plugins` 过滤已内置化的 5.0 measure；`Display`；`Network` 页包含 **Reset statistics**），而 **About** 收归在设置窗口底部的 `关于 Deskset` 页中（可从应用菜单、状态栏菜单、皮肤子菜单及 `!About` 打开）；设置 ▸ 调试与日志还提供默认开启的**开发者模式**开关，关闭后精简皮肤右键菜单中的开发者项（按住 Option 右键皮肤可临时展开完整菜单）。主菜单已移除独立 Open Log 项；设置调整为“用户界面（语言、Theme [`UITheme=0|1|2`]）”、“通用（开机启动、启动延迟 5 分钟并同步 `DisableAutoUpdate`/`DisableVersionCheck` 且跳过已取消版本的自动更新）”、“皮肤（Skins 文件夹、默认缩放、强制缩放、禁止拖动）”；选中皮肤期间锁定 `Draggable` / `Click Through` / `Keep on Screen` 菜单项；连续淡入淡出从当前透明度平滑衔接。
+- **Mac：** Debug 使用独立的 5 页签原生窗口（`Log` 初始显示最近 50 条日志与 SF Symbols 状态图标；`Skins` 展示 Measures、Variables、Meters 与 Watch，并支持 `Edit measure` / `Edit meter` / `Edit variable` 与 `⌘R` / Ctrl-R / F5 刷新；`Plugins` 过滤已内置化的 5.0 measure；`Display`；`Network` 页包含 **Reset statistics**），而 **About** 收归在设置窗口底部的 `关于 Deskset` 页中（可从应用菜单、状态栏菜单、皮肤子菜单及 `[!About Version]` 打开；无参 `[!About]` 及诊断页签参数打开 `Debug`）；菜单栏面板按住 `Shift` 时底部退出项切换为“重启 Deskset”；设置 ▸ 调试与日志还提供默认开启的**开发者模式**开关，关闭后精简皮肤右键菜单中的开发者项（按住 Option 右键皮肤可临时展开完整菜单）。主菜单已移除独立 Open Log 项；设置调整为“用户界面（语言、Theme [`UITheme=0|1|2`]）”、“通用（开机启动、启动延迟 5 分钟并同步 `DisableAutoUpdate`/`DisableVersionCheck` 且跳过已取消版本的自动更新）”、“皮肤（Skins 文件夹、默认缩放、强制缩放、禁止拖动）”；选中皮肤期间锁定 `Draggable` / `Click Through` / `Keep on Screen` 菜单项；连续淡入淡出从当前透明度平滑衔接。
   Log 初始显示最近 20 条，新消息置顶；过滤只影响后续消息，Clear 只清面板，Command-C 复制所选消息正文。
   面板沿用现有日志的 2,000 条上限。Skins 显示实时 measure 范围、数值、字符串和用户变量，标出禁用/暂停状态；
   长值截断显示，复制保留完整内容。Plugins 列出已注册的内置实现，版本跟随 Deskset 并标注 `(bundled)`，作者显示 `jokyme`；
@@ -1571,9 +1571,8 @@ Mac 路径以及少数在 Mac 上没有意义的函数。详细说明：[`compat
 - **状态：** 模拟实现
 
 #### 已弃用的 API（`PROPERTIES`、`GetStringValue()`、`GetValue()`、`tolua.cast`、`SetText`）
-- **Windows：** 已弃用但仍受支持。
-- **Mac：** 全部可用（`PROPERTIES` 从 measure 的选项填充；`Update()` 不返回值时由这些全局函数提供数值；`tolua.cast(x)`
-  返回 `x`；`Meter:SetText(t)` 等同于 `!SetOption Meter Text t`）。
+- **Windows：** 已弃用；`PROPERTIES` 与全局 `GetStringValue()` / `GetValue()` 仅在 `SyntaxVersion=1` 的旧式非 Unicode BOM 脚本中保留（`SyntaxVersion=2` 或脚本文件带 UTF-8/UTF-16 BOM 时禁用）。
+- **Mac：** 遵循相同规则（仅当 `SyntaxVersion < 2` 且脚本无 UTF-8/UTF-16 BOM 时才从 measure 选项填充 `PROPERTIES` 并在 `Update()` 未返回值时调用全局 `GetValue()` / `GetStringValue()`；`tolua.cast(x)` 返回 `x`；`Meter:SetText(t)` 等同于 `!SetOption Meter Text t`）。此外 Deskset 对无 BOM 脚本也开放了 `string.uc*`，属于向后兼容的宽松超集。
 - **原因：** 让老脚本继续工作（对旧行为细节的取舍判断）。
 - **对皮肤的影响：** 预计无。
 - **状态：** 模拟实现
@@ -2000,10 +1999,10 @@ M1–M3 的规则和 Intel Mac 尚未测试。
 
 #### FileView
 - **Windows：** 父 measure 列出一个文件夹（默认“此电脑”）；子 measure 按 Index 读取项目；命令 FollowPath、Open、
-  PreviousFolder、ContextMenu、Properties；Type=Icon 写出 `.ico` 文件。
+  PreviousFolder、ContextMenu、Properties；`Type=Icon` 在未设置 `IconPath` 时通过内存提供图标，设置 `IconPath` 时写出图标文件。
 - **Mac：** 模型相同；默认路径为 `/Volumes/`（已装载的卷）；排序与访达类似（`..`、文件夹、文件；自然排序）；FileDate 使用
-  用户的区域格式；路径使用 `/`。`Type=Icon` 在后台按 IconSize 写出访达的图标：路径为 `.ico` 且不超过 256 像素时是真正的
-  `.ico` 文件，否则写入 PNG 数据（Image meter 两者都能读取），IconPath 中缺少的文件夹会被创建。符号链接和访达替身使用它
+  用户的区域格式；路径使用 `/`。`Type=Icon` 在后台按 IconSize 渲染访达图标：省略 `IconPath` 时保存在内存中（虚拟路径 `fileview-icon:`）而不写入皮肤目录；显式设置 `IconPath` 时，`.ico` 且不超过 256 像素写为真正的
+  `.ico` 文件，否则写入 PNG 数据（Image meter 均可读取），IconPath 中缺少的文件夹会被创建。符号链接和访达替身使用它
   指向的项目的图标，不带访达的箭头（无法解析的保留自己的图标）。ContextMenu 在访达中显示该项目（无法显示另一个 App 中
   访达的上下文菜单）；Properties 打开访达的“显示简介”窗口（需要自动化权限）。
 - **原因：** macOS 的路径和 API；手册没有说明链接的图标怎么画，而在 macOS 26 上 `/Applications/Safari.app` 是一个链接。
@@ -2044,7 +2043,7 @@ M1–M3 的规则和 Intel Mac 尚未测试。
   `X2MouseDragAction`（在移动动作之后执行）；`$MouseX$` / `$MouseY$` 相对于皮肤，设置 `RelativeToSkin=0` 时相对于
   “显示器的左上角”。
 - **Mac：** 同样的动作：五个按键的 Down / Up / DoubleClick、滚轮动作、MouseMoveAction（也接受 `MoveAction`）、拖动动作，
-  以及指针移到皮肤上 / 离开皮肤时的 MouseOverAction / MouseLeaveAction。双击先执行 DoubleClick 动作，再执行 Down 动作。
+  以及指针移到皮肤上 / 离开皮肤时的 MouseOverAction / MouseLeaveAction。双击时执行 DoubleClick 动作；若 DoubleClick 动作为空则回退执行对应的 Down 动作。
   RelativeToSkin=0 时是以主屏幕左上角为原点的屏幕坐标；`$MouseX:%$` / `$MouseY:%$` 不会被替换。数值为 0。
 - **原因：** 悬停动作（“所有动作选项”）和“显示器”的含义属于取舍判断。
 - **对皮肤的影响：** 预计没有。
@@ -2072,14 +2071,13 @@ M1–M3 的规则和 Intel Mac 尚未测试。
 - **对皮肤的影响：** 预计没有。
 - **状态：** 模拟实现
 
-#### UpdateRate 与旧版本的选项
-- **Windows：** 3.0 版的文档有 `UpdateRate`（默认 20），即“执行插件的移动和拖动动作的间隔（毫秒）”，还有 `NeedsFocus`；
-  后来的版本都去掉了。2.x 版是一个名为 Slider 的插件。
-- **Mac：** 移动和拖动动作每 UpdateRate 毫秒最多执行一次（0 = 每次移动都执行）；等待中的最新位置在间隔结束时执行，或者
-  在这个 measure 的下一个其他动作之前执行，所以松开总在最终的拖动位置之后。NeedsFocus 被忽略；`Plugin=Slider` 是一个
-  单独的 measure（§9.9）。
+#### Delay / UpdateRate 与旧版本的选项
+- **Windows：** Rainmeter 5.0 `Measure=Mouse` 文档将移动与拖动动作的节流间隔定义为 `Delay`（默认 16 ms，兼容旧版 3.0 的 `UpdateRate`）。旧版另有 `NeedsFocus`；2.x 版是一个名为 Slider 的插件。
+- **Mac：** 移动和拖动动作每 `Delay`（或旧版 `UpdateRate`，默认 16）毫秒最多执行一次（0 = 每次移动都执行）；等待中的最新位置在间隔结束时执行，或者
+  在这个 measure 的下一个其他动作之前执行，所以松开总在最终的拖动位置之后。无效的 `CaptureOverlayCursorName` 会记录错误并回退为 `ARROW`。NeedsFocus 被忽略；`Plugin=Slider` 是一个
+  单独的 measure（§9.9，保持默认 20 ms 间隔）。
 - **原因：** 文档所述的含义；也能减轻每次移动都写文件的拖动动作的负担。
-- **对皮肤的影响：** 默认情况下，移动 / 拖动动作每秒最多执行 50 次。设置了 NeedsFocus=1 的 measure 在它的皮肤没有焦点时
+- **对皮肤的影响：** 默认情况下（`Delay=16`），移动 / 拖动动作每秒最多执行约 62 次。设置了 NeedsFocus=1 的 measure 在它的皮肤没有焦点时
   也会执行动作。
 - **状态：** 部分支持
 

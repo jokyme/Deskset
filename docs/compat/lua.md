@@ -138,12 +138,11 @@ content; before, those areas stayed empty.
 - Status: emulated
 
 ### Deprecated API: PROPERTIES, GetStringValue(), GetValue(), tolua.cast, SetText
-- Windows (Rainmeter): deprecated but "still supported": the `PROPERTIES` table, `MyMeter:SetText()`, a global
-  `GetStringValue()` function (history: also `GetValue()` and `tolua.cast()`).
-- Mac (Deskset): `PROPERTIES` keys are filled from the measure's options after the main chunk (a number default reads
-  the option as a number/formula); when `Update()` returns nothing, global `GetValue()` / `GetStringValue()`
-  functions supply the number / string; `tolua.cast(x, type)` returns `x`; `Meter:SetText(t)` works like
-  `!SetOption Meter Text t`.
+- Windows (Rainmeter): deprecated; under `SyntaxVersion=1` in non-Unicode-BOM script files, the `PROPERTIES` table and global `GetStringValue()` / `GetValue()` remain supported (disabled under `SyntaxVersion=2` or when the script file begins with a Unicode BOM). `MyMeter:SetText()` and `tolua.cast()` are legacy helpers.
+- Mac (Deskset): when `SyntaxVersion < 2` and the script file has no UTF-8/UTF-16 BOM, `PROPERTIES` keys are filled from the measure's options after the main chunk (a number default reads
+  the option as a number/formula) and global `GetValue()` / `GetStringValue()`
+  functions supply the number / string when `Update()` returns nothing; under `SyntaxVersion=2` or a Unicode BOM script both are skipped. `tolua.cast(x, type)` returns `x`; `Meter:SetText(t)` works like
+  `!SetOption Meter Text t`. (Deskset also exposes `string.uc*` to BOM-less scripts as a backward-compatible superset.)
 - Why: the exact old behaviour is not documented; this keeps old scripts working. Judgment call.
 - Skin impact: none expected.
 - Status: emulated

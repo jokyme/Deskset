@@ -18,6 +18,7 @@ enum PerfCategory: String, CaseIterable {
     case processor = "processor"
     case processorInformation = "processor information"
     case process = "process"
+    case processV2 = "process v2"
     case memory = "memory"
     case pagingFile = "paging file"
     case networkInterface = "network interface"
@@ -87,7 +88,7 @@ struct PerfCounterSpec: Hashable {
         }
     }
 
-    var isProcessField: Bool { category == .process }
+    var isProcessField: Bool { category == .process || category == .processV2 }
     /// Reads per-core CPU ticks (every Processor / Processor Information counter).
     var usesCores: Bool { category == .processor || category == .processorInformation }
 }
@@ -101,8 +102,7 @@ struct PerfValue: Equatable {
 enum PerfCounters {
     /// The counter for `category` / `counter` (case-insensitive), or nil when unknown.
     static func spec(category rawCategory: String, counter rawCounter: String) -> PerfCounterSpec? {
-        let rawC = rawCategory.trimmingCharacters(in: .whitespaces).lowercased()
-        let c = rawC == "process v2" ? "process" : rawC
+        let c = rawCategory.trimmingCharacters(in: .whitespaces).lowercased()
         let n = rawCounter.trimmingCharacters(in: .whitespaces).lowercased()
         guard let category = PerfCategory(rawValue: c) else { return nil }
         func make(_ kind: PerfKind, _ field: PerfField) -> PerfCounterSpec {
@@ -123,7 +123,7 @@ enum PerfCounters {
             case "processor frequency": return make(.instant, .coreFrequency)
             default: return nil
             }
-        case .process:
+        case .process, .processV2:
             switch n {
             case "% processor time": return make(.timer, .processCPU)
             case "% user time": return make(.timer, .processUser)
@@ -375,7 +375,7 @@ enum PerfCounters {
         case .processorInformation: return (0..<max(ctx.cores.count, 1)).map { "0,\($0)" } + ["_Total", "0,_Total"]
         case .networkInterface, .networkAdapter: return ctx.system.networkInterfaces()
         case .pagingFile: return ["_Total"]
-        case .process: return ["_Total"]
+        case .process, .processV2: return ["_Total"]
         default: return [""]
         }
     }
@@ -471,7 +471,7 @@ enum PerfCounters {
             }
         }
 
-        var entries: [(name: String, value: Double)] = []
+        var entries: [(name: String, pid: Int32?, value: Double)] = []
         entries.reserveCapacity(new.processes.count + 3)
         for p in new.processes {
             var previous: Double?
@@ -480,24 +480,36 @@ enum PerfCounters {
             } else if old != nil {
                 previous = 0   // started during the interval: all of its counters are new
             }
-            entries.append((p.name, value(current: raw(p), previous: previous)))
+            entries.append((p.name, p.pid, value(current: raw(p), previous: previous)))
         }
         // Synthetic processes: CPU only.
         let cpuField = spec.field == .processCPU || spec.field == .processSystem
         let oldIdle = old?.totalTicks.idle, oldHidden = old?.hiddenCPU
-        entries.append(("Idle", cpuField ? value(current: new.totalTicks.idle, previous: oldIdle) : 0))
-        entries.append(("System", cpuField ? value(current: new.hiddenCPU, previous: oldHidden) : 0))
+        entries.append(("Idle", nil, cpuField ? value(current: new.totalTicks.idle, previous: oldIdle) : 0))
+        entries.append(("System", nil, cpuField ? value(current: new.hiddenCPU, previous: oldHidden) : 0))
 
         var result: [PerfValue] = []
         if rollup {
             var index: [String: Int] = [:]
             for e in entries {
-                if let i = index[e.name] {
+                let baseName = spec.category == .processV2 ? stripProcessV2Suffix(e.name) : e.name
+                if let i = index[baseName] {
                     result[i].value += e.value
                 } else {
-                    index[e.name] = result.count
-                    result.append(PerfValue(name: e.name, value: e.value))
+                    index[baseName] = result.count
+                    result.append(PerfValue(name: baseName, value: e.value))
                 }
+            }
+        } else if spec.category == .processV2 {
+            for e in entries {
+                let instanceName: String
+                if let pid = e.pid {
+                    let baseName = stripProcessV2Suffix(e.name)
+                    instanceName = "\(baseName):\(pid)"
+                } else {
+                    instanceName = e.name
+                }
+                result.append(PerfValue(name: instanceName, value: e.value))
             }
         } else {
             var seen: [String: Int] = [:]
@@ -512,15 +524,26 @@ enum PerfCounters {
         return result
     }
 
+    /// Strips a trailing `:pid` suffix from a `Process V2` instance name (`exename:pid` → `exename`).
+    static func stripProcessV2Suffix(_ name: String) -> String {
+        guard let colon = name.lastIndex(of: ":"), colon > name.startIndex else { return name }
+        let suffix = name[name.index(after: colon)...]
+        guard !suffix.isEmpty, suffix.allSatisfy({ $0.isASCII && $0.isNumber }) else { return name }
+        return String(name[..<colon])
+    }
+
     /// `name` in `values`: exact, then case-insensitive, then without `.exe`; `Rainmeter` is this app's process;
     /// a Processor Information core may be written `N` for `0,N`.
     static func find(_ name: String, in values: [PerfValue], category: PerfCategory) -> PerfValue? {
         if let v = values.first(where: { $0.name == name }) { return v }
         let wanted = ProcessNames.normalized(name)
         if let v = values.first(where: { ProcessNames.normalized($0.name) == wanted }) { return v }
-        if category == .process, wanted == "rainmeter" {
+        if category == .process || category == .processV2, wanted == "rainmeter" {
             let own = ProcessNames.normalized(ProcessInfo.processInfo.processName)
-            if let v = values.first(where: { ProcessNames.normalized($0.name) == own }) { return v }
+            if let v = values.first(where: {
+                let candidate = category == .processV2 ? stripProcessV2Suffix($0.name) : $0.name
+                return ProcessNames.normalized(candidate) == own
+            }) { return v }
         }
         if category == .processorInformation, let v = values.first(where: { $0.name == "0," + name }) { return v }
         return nil
