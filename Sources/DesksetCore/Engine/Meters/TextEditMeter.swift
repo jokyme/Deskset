@@ -40,8 +40,8 @@ public final class TextEditMeter: Meter {
     public private(set) var placeholderText = ""
     public private(set) var caretColor: RGBA = .white
     public private(set) var selectionColor = RGBA(r: 0, g: 60, b: 107, a: 255)
-    public private(set) var focusBorderWidth = 0.0
-    public private(set) var focusBorderColor: RGBA = .black
+    public private(set) var focusBorderWidth = 1.0
+    public private(set) var focusBorderColor: RGBA = .clear
     public private(set) var maxLength = 0
     public private(set) var password = false
     public private(set) var readOnly = false
@@ -167,9 +167,9 @@ public final class TextEditMeter: Meter {
 
         caretColor = color("CaretColor", .white)
         selectionColor = color("SelectionColor", RGBA(r: 0, g: 60, b: 107, a: 255))
-        let fbw = double("FocusBorderWidth", 0)
-        focusBorderWidth = fbw.isFinite ? max(0, fbw) : 0
-        focusBorderColor = color("FocusBorderColor", .black)
+        let fbw = double("FocusBorderWidth", 1)
+        focusBorderWidth = fbw.isFinite ? max(0, fbw) : 1
+        focusBorderColor = color("FocusBorderColor", .clear)
         maxLength = max(0, int("MaxLength", 0))
         password = bool("Password", false)
         readOnly = bool("ReadOnly", false)
@@ -535,6 +535,7 @@ public final class TextEditMeter: Meter {
         case deleteWordBackward
         case deleteWordForward
         case enter
+        case shiftEnter
         case escape
         case selectAll
         case move(Navigation, selecting: Bool)
@@ -552,6 +553,14 @@ public final class TextEditMeter: Meter {
                 submit()
             } else if multiline && !readOnly {
                 replaceSelection(with: "\n")
+            }
+        case .shiftEnter:
+            if multiline {
+                if !readOnly && inputFilter != .regExp {
+                    replaceSelection(with: "\n")
+                }
+            } else if submitOnEnter {
+                submit()
             }
         case .selectAll:
             selectAll()

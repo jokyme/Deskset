@@ -26,6 +26,21 @@ enum AboutSelfTests {
                 app.openLogAction()
                 t.equal(DebugWindowController.window(for: app)?.selectedTab, .log)
                 t.equal(settings.pane, .about, "opening diagnostics keeps Settings on About Deskset")
+                settings.close()
+                DebugWindowController.window(for: app)?.close()
+
+                app.handleAboutBang("")
+                t.equal(DebugWindowController.window(for: app)?.selectedTab, .log, "no-arg !About opens Debug Log")
+                app.handleAboutBang("Measures")
+                t.equal(DebugWindowController.window(for: app)?.selectedTab, .skins, "!About Measures opens Debug Skins")
+                app.handleAboutBang("Version")
+                t.equal(settings.pane, .about, "!About Version opens About Deskset")
+
+                app.menuBarPanel.setShiftHeldForTesting(true)
+                t.equal(app.menuBarPanel.itemsForTesting.last?.title, L("Restart Deskset"))
+                app.menuBarPanel.setShiftHeldForTesting(false)
+                t.equal(app.menuBarPanel.itemsForTesting.last?.title, L("Quit Deskset"))
+
                 for appearance in [NSAppearance.Name.aqua, .darkAqua] {
                     settings.window?.appearance = NSAppearance(named: appearance)
                     let bitmap = settings.snapshot()

@@ -443,11 +443,13 @@ loaded, `--render` and the other command-line modes (`--self-test`…) never cap
 - Skin impact: Mac device names.
 - Status: identical
 
-### SetVolume x, ChangeVolume x
-- Windows (Rainmeter): "Set volume to x (between 0 and 100). This disables mute." / "Change the volume by x percent. Use
-  negative numbers to lower volume. This disables mute."
-- Mac (Deskset): same; the result is clipped to 0…100; `+5` and formulas (`(#Step#*2)`) are accepted. On a device
-  without a volume control they are refused (logged). The virtual main volume may quantise to the device's steps.
+### SetVolume x, ChangeVolume x, and !Audio:SetVolume
+- Windows (Rainmeter): legacy `Win7AudioPlugin` commands "Set volume to x (between 0 and 100). This disables mute." /
+  "Change the volume by x percent. Use negative numbers to lower volume. This disables mute." Rainmeter 5.0's namespaced
+  `!Audio:SetVolume` leaves the current mute state unchanged and accepts a leading `+` or `-` for relative changes.
+- Mac (Deskset): same; the result is clipped to 0…100; `+5` and formulas (`(#Step#*2)`) are accepted, and namespaced
+  `!Audio:SetVolume` preserves the current mute state while legacy `!CommandMeasure` `SetVolume` / `ChangeVolume` unmute.
+  On a device without a volume control they are refused (logged). The virtual main volume may quantise to the device's steps.
 - Why: —
 - Skin impact: none.
 - Status: identical
@@ -461,13 +463,13 @@ loaded, `--render` and the other command-line modes (`--self-test`…) never cap
 - Skin impact: none.
 - Status: emulated
 
-### ToggleNext, TogglePrevious, SetOutputIndex index
+### ToggleNext, TogglePrevious, SetOutputIndex index, and !Audio:SetOutputIndex
 - Windows (Rainmeter): switch the default output device to the next / previous one (wrapping), or to "a specific device
-  with index", which "depends on your system setup and number of output devices".
+  with index" (or a relative offset with a leading `+` / `-` in Rainmeter 5.0, wrapping around).
 - Mac (Deskset): the list is Core Audio's output devices that can be the default output (hidden devices and Deskset's own
   capture devices left out), in Core Audio order; switching sets the macOS default output device (not the "sound effects"
-  device). `SetOutputIndex` is 1-based (index 1 = first device, as skin authors use it on the forums); an index outside
-  1…count is ignored and logged.
+  device). Unsigned `SetOutputIndex` / `!Audio:SetOutputIndex` is 1-based (index 1 = first device); an unsigned index outside
+  1…count is ignored and logged, while a leading `+` or `-` steps through devices modulo `count`.
 - Why: judgment calls: the manual gives neither the order nor the index base; ignoring a bad index avoids switching to an
   arbitrary device.
 - Skin impact: device order differs from Windows; skins with hard-coded indices point to the Mac's devices.

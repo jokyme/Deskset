@@ -1577,6 +1577,25 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         SettingsWindowController.show(app: self, pane: .about)
     }
 
+    /// Rainmeter 5.0 `!About [TabName]` compatibility routing: no argument (or `Log` / `Skins` / `Measures` / `Plugins`)
+    /// opens the `Debug` window on the corresponding tab; `Version` opens `About Deskset`.
+    func handleAboutBang(_ rawTab: String?) {
+        handleAboutTab(AboutWindowController.Tab.parse(rawTab))
+    }
+
+    func handleAboutTab(_ tab: AboutWindowController.Tab) {
+        switch tab {
+        case .version:
+            _ = showAbout(tab: .version)
+        case .log:
+            _ = showDebug(tab: .log)
+        case .skins:
+            _ = showDebug(tab: .skins)
+        case .plugins:
+            _ = showDebug(tab: .plugins)
+        }
+    }
+
     @discardableResult
     func showDebug(tab: DebugWindowController.Tab = .log, config: String? = nil) -> DebugWindowController {
         let normalized = config.map(SkinLibrary.normalizedConfigName)

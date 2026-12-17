@@ -2136,9 +2136,31 @@ enum AudioSelfTests {
             t.equal(fake.state.defaultOutput, 12, "wraps to the last")
             _ = run("SetOutputIndex 1")
             t.equal(fake.state.defaultOutput, 10)
+            _ = run("SetOutputIndex +1")
+            t.equal(fake.state.defaultOutput, 12, "signed +1 steps to next output device")
+            _ = run("SetOutputIndex +1")
+            t.equal(fake.state.defaultOutput, 10, "signed +1 wraps to first output device")
+            _ = run("SetOutputIndex -1")
+            t.equal(fake.state.defaultOutput, 12, "signed -1 wraps to last output device")
+            _ = run("SetOutputIndex 1")
+            t.equal(fake.state.defaultOutput, 10)
             t.check(run("SetOutputIndex 3")?.contains("2 output devices") == true, "out of range is refused")
             t.check(run("SetOutputIndex 0") != nil)
             t.equal(fake.state.defaultOutput, 10)
+
+            // Namespaced !Audio:SetVolume keeps current mute state and supports signed relative deltas.
+            _ = run("Mute")
+            t.check(fake.state.output.muted)
+            t.equal(run("NamespacedSetVolume 40"), nil)
+            t.close(fake.state.output.volume ?? -1, 0.4)
+            t.check(fake.state.output.muted, "namespaced SetVolume keeps mute")
+            t.equal(run("NamespacedSetVolume +15"), nil)
+            t.close(fake.state.output.volume ?? -1, 0.55)
+            t.check(fake.state.output.muted, "namespaced relative SetVolume keeps mute")
+            t.equal(run("NamespacedSetVolume -25"), nil)
+            t.close(fake.state.output.volume ?? -1, 0.30)
+            t.check(fake.state.output.muted)
+            _ = run("Unmute")
 
             // A device without volume control refuses volume commands but reads 100.
             fake.state.output.canSetVolume = false

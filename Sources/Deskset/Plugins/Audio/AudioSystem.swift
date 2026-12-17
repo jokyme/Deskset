@@ -50,19 +50,35 @@ protocol AudioOutputControlling: AnyObject {
     func snapshot() -> AudioSystemSnapshot
     /// 0…1; also unmutes ("SetVolume … disables mute").
     func setOutputVolume(_ volume: Double)
+    func setOutputVolume(_ volume: Double, keepMute: Bool)
     func setOutputMuted(_ muted: Bool)
     func setDefaultOutput(_ device: AudioObjectID)
     /// Changes the volume by `delta` percentage points (the result clamped to 0…100 %) from the current one, and
     /// unmutes, as one step: two skins changing it at the same time both count.
     func changeOutputVolume(byPercent delta: Double)
+    func changeOutputVolume(byPercent delta: Double, keepMute: Bool)
     /// Mutes when unmuted and the other way round, as one step: two toggles at the same time cancel out.
     func toggleOutputMuted()
 }
 
 extension AudioOutputControlling {
+    func setOutputVolume(_ volume: Double, keepMute: Bool) {
+        if keepMute {
+            let wasMuted = snapshot().output.muted
+            setOutputVolume(volume)
+            if wasMuted { setOutputMuted(true) }
+        } else {
+            setOutputVolume(volume)
+        }
+    }
+
     /// Read, then write (fakes that only one thread uses).
     func changeOutputVolume(byPercent delta: Double) {
         setOutputVolume(AudioSystem.changedVolume(snapshot().output.volume, byPercent: delta))
+    }
+
+    func changeOutputVolume(byPercent delta: Double, keepMute: Bool) {
+        setOutputVolume(AudioSystem.changedVolume(snapshot().output.volume, byPercent: delta), keepMute: keepMute)
     }
 
     func toggleOutputMuted() {
@@ -264,13 +280,21 @@ final class AudioSystem: AudioOutputControlling {
     // MARK: Control (any thread)
 
     func setOutputVolume(_ volume: Double) {
-        setOutputVolume { _ in volume }
+        setOutputVolume(keepMute: false) { _ in volume }
+    }
+
+    func setOutputVolume(_ volume: Double, keepMute: Bool) {
+        setOutputVolume(keepMute: keepMute) { _ in volume }
     }
 
     /// Skins on different threads may change the volume at once (docs/skin-threading.md §4.7): the new volume is
     /// worked out from the cached one under the same lock that stores it, so no step is lost.
     func changeOutputVolume(byPercent delta: Double) {
-        setOutputVolume { AudioSystem.changedVolume($0, byPercent: delta) }
+        setOutputVolume(keepMute: false) { AudioSystem.changedVolume($0, byPercent: delta) }
+    }
+
+    func changeOutputVolume(byPercent delta: Double, keepMute: Bool) {
+        setOutputVolume(keepMute: keepMute) { AudioSystem.changedVolume($0, byPercent: delta) }
     }
 
     /// `volume` (0…1; nil without a volume control: full level) changed by `delta` percentage points, within 0…1.
@@ -281,22 +305,29 @@ final class AudioSystem: AudioOutputControlling {
 
     /// `volume` gets the cached volume (nil without a volume control) and returns the new one, under the lock. The
     /// write is queued under the lock too, so the device gets the volumes in the order they were worked out.
-    private func setOutputVolume(_ volume: (Double?) -> Double) {
+    private func setOutputVolume(keepMute: Bool, _ volume: (Double?) -> Double) {
         lock.lock()
         defer { lock.unlock() }
         let wanted = volume(current.output.volume)
         let v = wanted.isFinite ? min(max(wanted, 0), 1) : 0
         current.output.volume = current.output.volume == nil && !current.output.canSetVolume ? nil : v
-        current.output.muted = false
+        let stayMuted = keepMute && current.output.muted
+        if !stayMuted { current.output.muted = false }
         pendingWrites += 1
         write {
             guard let device = self.hal.defaultDevice(input: false) else { return }
             if let saved = self.emulatedMute {
+                if stayMuted && saved.device == device {
+                    self.emulatedMute = (device, v)
+                    return
+                }
                 // Unmuting an emulated mute: the new volume replaces the saved one.
                 self.emulatedMute = nil
                 if saved.device != device { self.hal.setVolume(saved.device, saved.volume) }
             }
-            if self.hal.hasSettableMute(device), self.hal.isMuted(device) == true { self.hal.setMute(device, false) }
+            if !stayMuted, self.hal.hasSettableMute(device), self.hal.isMuted(device) == true {
+                self.hal.setMute(device, false)
+            }
             if self.hal.hasSettableVolume(device) { self.hal.setVolume(device, v) }
         }
     }

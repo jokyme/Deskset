@@ -625,7 +625,7 @@ final class SkinView: NSView {
         case 119: return .move(command ? .documentEnd : .lineEnd, selecting: selecting)
         case 116: return .move(.pageUp, selecting: selecting)
         case 121: return .move(.pageDown, selecting: selecting)
-        case 36, 76: return .enter
+        case 36, 76: return selecting ? .shiftEnter : .enter
         case 53: return .escape
         case 51: return option ? .deleteWordBackward : .backspace
         case 117: return option ? .deleteWordForward : .deleteForward
@@ -633,7 +633,7 @@ final class SkinView: NSView {
         }
         if let raw = event.charactersIgnoringModifiers {
             switch raw {
-            case "\r", "\n", "\u{03}": return .enter
+            case "\r", "\n", "\u{03}": return selecting ? .shiftEnter : .enter
             case "\u{1B}": return .escape
             case "\u{7F}", "\u{08}": return .backspace
             case "\u{F728}": return .deleteForward

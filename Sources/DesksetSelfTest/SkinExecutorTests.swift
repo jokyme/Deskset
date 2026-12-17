@@ -604,15 +604,15 @@ private func runSeamPluginTests(_ t: TestRunner) {
         t.check(!ping.isPinging)
         t.equal(skin.variable("Pinged"), "1")
 
-        // The listing gave the icon child its file: the icon is written in the background and its path comes back
-        // through the executor.
+        // The listing gave the icon child its file: the icon is rendered in the background and its in-memory path comes
+        // back through the executor without writing icon1.ico to disk.
         let icon = skin.measure(named: "Icon") as! FileViewMeasure
         let iconFile = skin.directory.appendingPathComponent("icon1.ico").path
-        t.check(executor.waitForAsync(), "the written icon comes back through the executor")
-        t.check(FileManager.default.fileExists(atPath: iconFile))
+        t.check(executor.waitForAsync(), "the rendered icon comes back through the executor")
+        t.check(!FileManager.default.fileExists(atPath: iconFile))
         t.equal(icon.stringValue, "", "FileView icon: not applied yet")
         executor.runPending()
-        t.equal(icon.stringValue, iconFile)
+        t.check(FileViewIcons.isMemoryPath(icon.stringValue))
         skin.close()
     }
 

@@ -106,7 +106,7 @@ enum GraphDrawValueSelfTests {
                         "new samples, geometry and paint produce new values")
                 t.check(changedLine.autoScale && changedHistogram.autoScale)
                 t.equal(changedLine.fraction(line: 0, age: 0), line.fraction(line: 0, age: 0),
-                        "AutoScale keeps ignoring Scale")
+                        "AutoScale applies Scale consistently across LineMeter and LineDraw")
                 _ = check(t, .line(changedLine), reference: line, "changed line")
                 _ = check(t, .histogram(changedHistogram), reference: histogram, "changed histogram")
                 for i in captured.indices { t.equal(pictures(captured[i]), expected[i], "old values stay unchanged") }

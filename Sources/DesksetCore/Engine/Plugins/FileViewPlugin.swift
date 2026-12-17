@@ -38,6 +38,65 @@ public enum FileViewIcons {
         return installation
     }
 
+    // MARK: In-memory icons (omitted IconPath)
+
+    public static let memoryPrefix = "fileview-icon:"
+    private static let maxActiveMemoryIcons = 2048
+    private static let maxRetiredMemoryIcons = 128
+    private static let memoryLock = NSLock()
+    private static var nextMemoryID: UInt64 = 1
+    private static var memoryIcons: [String: Data] = [:]
+    private static var activeOrder: [String] = []
+    private static var retiredOrder: [String] = []
+
+    public static func isMemoryPath(_ path: String) -> Bool {
+        path.hasPrefix(memoryPrefix)
+    }
+
+    public static func storeMemoryIcon(_ data: Data, replacing previousKey: String? = nil) -> String {
+        memoryLock.lock()
+        defer { memoryLock.unlock() }
+        if let prev = previousKey {
+            if let idx = activeOrder.firstIndex(of: prev) { activeOrder.remove(at: idx) }
+            retireLocked(prev)
+        }
+        let key = "\(memoryPrefix)\(nextMemoryID).png"
+        nextMemoryID += 1
+        memoryIcons[key] = data
+        activeOrder.append(key)
+        while activeOrder.count > maxActiveMemoryIcons {
+            let evicted = activeOrder.removeFirst()
+            retireLocked(evicted)
+        }
+        return key
+    }
+
+    public static func releaseMemoryIcon(_ key: String?) {
+        guard let key else { return }
+        memoryLock.lock()
+        defer { memoryLock.unlock() }
+        if let idx = activeOrder.firstIndex(of: key) { activeOrder.remove(at: idx) }
+        retireLocked(key)
+    }
+
+    private static func retireLocked(_ key: String) {
+        guard memoryIcons[key] != nil else { return }
+        if !retiredOrder.contains(key) { retiredOrder.append(key) }
+        while retiredOrder.count > maxRetiredMemoryIcons {
+            let dropped = retiredOrder.removeFirst()
+            if !activeOrder.contains(dropped) {
+                memoryIcons.removeValue(forKey: dropped)
+            }
+        }
+    }
+
+    public static func memoryIconData(forPath path: String) -> Data? {
+        guard isMemoryPath(path) else { return nil }
+        memoryLock.lock()
+        defer { memoryLock.unlock() }
+        return memoryIcons[path]
+    }
+
     /// Most links and aliases followed from one item: a longer chain is taken for a loop.
     static let maxLinkHops = 16
 
@@ -178,9 +237,10 @@ public final class FileViewMeasure: Measure, PluginLifecycle {
     private var dateType = DateType.modified
     private var iconPath = ""
     private var iconSize = 32
-    /// The last icon written: what it shows, where the skin asked for it, and where it went (`destination`, or a
-    /// recording's copy of it).
+    /// The last icon written or cached in memory: what it shows, where the skin asked for it (`""` for in-memory),
+    /// and where it went (`destination`, a recording's copy of it, or a `fileview-icon:` key).
     private var lastIcon: (source: String, size: Int, destination: String, written: String)?
+    private var memoryIconKey: String?
     private var iconGeneration = 0
 
     private var closed = false
@@ -200,7 +260,15 @@ public final class FileViewMeasure: Measure, PluginLifecycle {
         rawString = ""
     }
 
-    public func skinWillClose() { closed = true }
+    deinit {
+        FileViewIcons.releaseMemoryIcon(memoryIconKey)
+    }
+
+    public func skinWillClose() {
+        closed = true
+        FileViewIcons.releaseMemoryIcon(memoryIconKey)
+        memoryIconKey = nil
+    }
 
     // MARK: Options
 
@@ -378,19 +446,38 @@ public final class FileViewMeasure: Measure, PluginLifecycle {
 
     // MARK: Icons
 
-    private func iconDestination() -> String {
-        if iconPath.isEmpty { return skin.directory.appendingPathComponent("icon\(index).ico").path }
-        return PluginPaths.resolve(iconPath, skin: skin)
-    }
-
-    /// The icon file path once it is written (written on a background queue; the value updates when done).
+    /// The icon path once ready (rendered on a background queue; kept in memory when `IconPath` is omitted, or written
+    /// through side effects when `IconPath` is specified).
     private func icon(for item: Item) -> String {
         guard let installation = FileViewIcons.snapshot() else {
             report("icon", "FileView [\(name)]: file icons are not available")
             return ""
         }
-        let destination = iconDestination()
         let source = item.isDotDot ? (parentFolder(of: parent?.listing.folder ?? "") ?? item.path) : item.path
+        if iconPath.isEmpty {
+            if let last = lastIcon, last.source == source, last.size == iconSize, last.destination.isEmpty {
+                return last.written
+            }
+            iconGeneration += 1
+            let generation = iconGeneration
+            let size = iconSize
+            let job = BackgroundJob(.fileViewIcon, subject: source, on: installation.queue, fixture: false,
+                                    scripted: { $0.failureMessage == nil ? Data() : nil }) { () -> Data? in
+                installation.draw(source, size, "png")
+            }
+            skin.startBackground(job) { [weak self] data in
+                guard let self, !self.closed, self.iconGeneration == generation else { return }
+                if let data {
+                    let memPath = FileViewIcons.storeMemoryIcon(data, replacing: self.memoryIconKey)
+                    self.memoryIconKey = memPath
+                    self.lastIcon = (source, size, "", memPath)
+                    if self.childType == .icon { self.publishAsyncResult(number: 0, string: memPath) }
+                }
+            }
+            if let last = lastIcon, last.destination.isEmpty { return last.written }
+            return ""
+        }
+        let destination = PluginPaths.resolve(iconPath, skin: skin)
         if let last = lastIcon, last.source == source, last.size == iconSize, last.destination == destination {
             return last.written
         }
@@ -417,6 +504,10 @@ public final class FileViewMeasure: Measure, PluginLifecycle {
         skin.startBackground(job) { [weak self] ok in
             guard let self, !self.closed, self.iconGeneration == generation else { return }
             if ok {
+                if let old = self.memoryIconKey {
+                    FileViewIcons.releaseMemoryIcon(old)
+                    self.memoryIconKey = nil
+                }
                 self.lastIcon = (source, size, destination, target.path)
                 if self.childType == .icon { self.publishAsyncResult(number: 0, string: target.path) }
             }

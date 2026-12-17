@@ -5,6 +5,10 @@ import SwiftUI
 /// header (`AppIcon` + `Deskset`), `组件库` (`Widget Library`), `安装皮肤…` (`Install Skin…`),
 /// `设置…` (`Settings…`), `检查更新…` (`Check for Updates…` with update reminder badge),
 /// `关于 Deskset` (`About Deskset`), and `退出 Deskset` (`Quit Deskset`).
+final class MenuBarPanelModifierState: ObservableObject {
+    @Published var isShiftHeld = false
+}
+
 final class MenuBarPanelController: NSObject, NSWindowDelegate {
     static let panelWidth: CGFloat = 320
 
@@ -18,8 +22,10 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
     private var panel: MenuBarFloatingPanel?
     private weak var highlightedButton: NSStatusBarButton?
     private var globalMouseMonitor: Any?
+    private var globalFlagsMonitor: Any?
     private var localKeyMonitor: Any?
     private var appResignObserver: NSObjectProtocol?
+    private let modifierState = MenuBarPanelModifierState()
     private(set) var didRequestOpenTesting = false
 
     init(app: AppController) {
@@ -53,8 +59,13 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
                 isEnabled: updateVersion != nil || !isChecking
             ),
             ItemSummary(title: L("About Deskset"), badge: nil, isEnabled: true),
-            ItemSummary(title: L("Quit Deskset"), badge: nil, isEnabled: true),
+            ItemSummary(title: modifierState.isShiftHeld ? L("Restart Deskset") : L("Quit Deskset"),
+                        badge: nil, isEnabled: true),
         ]
+    }
+
+    func setShiftHeldForTesting(_ held: Bool) {
+        modifierState.isShiftHeld = held
     }
 
     func toggle(relativeTo button: NSStatusBarButton?) {
@@ -83,6 +94,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
     }
 
     func show(relativeTo button: NSStatusBarButton?) {
+        modifierState.isShiftHeld = NSApp.currentEvent?.modifierFlags.contains(.shift) == true
         let window = ensurePanel()
         AppTheme.apply(app.state.uiTheme, to: window)
         updateRootView(in: window)
@@ -116,6 +128,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
 
     func close() {
         didRequestOpenTesting = false
+        modifierState.isShiftHeld = false
         removeMonitors()
         highlightedButton?.highlight(false)
         highlightedButton = nil
@@ -176,6 +189,7 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         let rootView = DesksetMenuBarPanelView(
             updateVersion: updateVersion,
             isCheckingUpdates: isChecking,
+            modifierState: modifierState,
             onOpenLibrary: { [weak self] in
                 guard let self else { return }
                 self.leave { self.app.manageAction() }
@@ -195,8 +209,16 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
                 guard let self else { return }
                 self.leave { _ = SettingsWindowController.show(app: self.app, pane: .about) }
             },
+            onRestart: { [weak self] in
+                guard let self else { return }
+                self.leave { self.app.requestRestart() }
+            },
             onQuit: { [weak self] in
                 guard let self else { return }
+                if self.modifierState.isShiftHeld || NSApp.currentEvent?.modifierFlags.contains(.shift) == true {
+                    self.leave { self.app.requestRestart() }
+                    return
+                }
                 self.close()
                 DispatchQueue.main.async {
                     NSApp.terminate(nil)
@@ -224,8 +246,15 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         ) { [weak self] _ in
             self?.close()
         }
-        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .leftMouseDown, .rightMouseDown]) { [weak self] event in
+        globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.flagsChanged]) { [weak self] event in
+            self?.modifierState.isShiftHeld = event.modifierFlags.contains(.shift)
+        }
+        localKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged, .leftMouseDown, .rightMouseDown]) { [weak self] event in
             guard let self, let panel = self.panel, panel.isVisible else { return event }
+            if event.type == .flagsChanged {
+                self.modifierState.isShiftHeld = event.modifierFlags.contains(.shift)
+                return event
+            }
             if event.type == .leftMouseDown || event.type == .rightMouseDown {
                 if event.window !== panel && event.window !== self.highlightedButton?.window {
                     self.close()
@@ -266,6 +295,10 @@ final class MenuBarPanelController: NSObject, NSWindowDelegate {
         if let globalMouseMonitor {
             NSEvent.removeMonitor(globalMouseMonitor)
             self.globalMouseMonitor = nil
+        }
+        if let globalFlagsMonitor {
+            NSEvent.removeMonitor(globalFlagsMonitor)
+            self.globalFlagsMonitor = nil
         }
         if let localKeyMonitor {
             NSEvent.removeMonitor(localKeyMonitor)
@@ -367,11 +400,13 @@ private final class MenuBarCardContainerView<Content: View>: NSVisualEffectView 
 struct DesksetMenuBarPanelView: View {
     let updateVersion: String?
     let isCheckingUpdates: Bool
+    @ObservedObject var modifierState: MenuBarPanelModifierState
     let onOpenLibrary: () -> Void
     let onInstallSkin: () -> Void
     let onOpenSettings: () -> Void
     let onCheckUpdates: () -> Void
     let onOpenAbout: () -> Void
+    let onRestart: () -> Void
     let onQuit: () -> Void
 
     @Environment(\.colorScheme) private var scheme
@@ -414,12 +449,20 @@ struct DesksetMenuBarPanelView: View {
             .padding(.vertical, 4)
             MenuPanelRule()
             VStack(spacing: 0) {
-                MenuPanelRow(
-                    symbol: "power",
-                    title: L("Quit Deskset"),
-                    shortcut: "⌘Q",
-                    action: onQuit
-                )
+                if modifierState.isShiftHeld {
+                    MenuPanelRow(
+                        symbol: "arrow.clockwise",
+                        title: L("Restart Deskset"),
+                        action: onRestart
+                    )
+                } else {
+                    MenuPanelRow(
+                        symbol: "power",
+                        title: L("Quit Deskset"),
+                        shortcut: "⌘Q",
+                        action: onQuit
+                    )
+                }
             }
             .padding(.vertical, 4)
         }

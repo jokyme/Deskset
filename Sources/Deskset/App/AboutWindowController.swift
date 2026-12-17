@@ -8,10 +8,10 @@ enum AboutWindowController {
         case log = "Log", skins = "Skins", plugins = "Plugins", version = "Version"
         static func parse(_ raw: String?) -> Tab {
             switch (raw ?? "").trimmingCharacters(in: .whitespacesAndNewlines).lowercased() {
-            case "log": return .log
-            case "skins", "measures": return .skins
+            case "version": return .version
+            case "skins", "skin", "measures": return .skins
             case "plugins": return .plugins
-            default: return .version
+            default: return .log
             }
         }
     }

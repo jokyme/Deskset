@@ -57,12 +57,13 @@ extension AppSelfTest {
             t.equal(v("Value"), "0")
             t.check(view.pointerPresses.isEmpty)
 
-            // A double click: DoubleClick and Down actions of the measure, then the meter's.
+            // A double click: DoubleClickAction of the measure (without re-running DownAction when DoubleClickAction
+            // is set), then the meter's (which has no DoubleClickAction, so falls back to DownAction).
             send(.leftMouseDown, 100, 30, clickCount: 2)
-            t.equal(v("Order"), "plugin-double plugin-down meter-down ")
-            t.equal(v("Value"), "50")
+            t.equal(v("Order"), "plugin-double meter-down ")
+            t.equal(v("Value"), "0")
             send(.leftMouseUp, 100, 30, clickCount: 2)
-            t.equal(v("Order"), "plugin-double plugin-down meter-down plugin-up meter-up ")
+            t.equal(v("Order"), "plugin-double meter-down plugin-up meter-up ")
 
             // A press whose release never reached the window is released by the next move.
             c.skin.execute("[!EnableMeasure MeasureMouse][!SetVariable Order \"\"]", from: nil)

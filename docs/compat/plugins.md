@@ -517,11 +517,11 @@ plugin's source code.
 - Status: emulated
 
 ### Icons
-- Windows (Rainmeter): `Type=Icon` writes the item's icon as `iconN.ico` in the skin folder (or `IconPath`), size
+- Windows (Rainmeter): `Type=Icon` delivers the item's icon in memory when `IconPath` is omitted (Rainmeter 5.0), or writes it to `IconPath` when set, at size
   Small 16 / Medium 32 / Large 48 / ExtraLarge 256.
-- Mac (Deskset): same file names and sizes; the image is written by the app's icon writer (`FileViewIcons.writer`,
-  Finder's icon for the file) on a background queue, and the value is the file path once it exists. Without the writer
-  the value is empty (logged once). The file is only rewritten when the item or size changes.
+- Mac (Deskset): same sizes; the image is rendered by the app's icon renderer (`FileViewIcons.renderer`,
+  Finder's icon for the file) on a background queue. When `IconPath` is omitted, the PNG bytes are held in memory under a `fileview-icon:` key without touching the skin directory; when `IconPath` is set, the file is written through `SideEffects.writeFile` and the value is the file path once it exists. Without the renderer
+  the value is empty (logged once). The icon is only re-rendered when the item, size or `IconPath` changes.
 - Why: extracting icons needs AppKit.
 - Skin impact: none in the app and in `--render` (both install the writer, `FileViewIconWriter.install()`); in
   core-only contexts (DesksetSelfTest) the icon values stay empty.
@@ -764,8 +764,7 @@ through `Skin.pointerEvent` (the skin window's mouse rules are in app.md).
 - Mac (Deskset): the Down, Up and DoubleClick actions of the left, right, middle, X1 and X2 buttons, the four
   MouseScroll actions (one per wheel notch; trackpads as for meters), MouseMoveAction (also under `MoveAction`, its name
   in version 3.0.0), the five drag actions after MouseMoveAction, and MouseOverAction / MouseLeaveAction when the
-  pointer comes over the skin / leaves it. A double click runs the DoubleClick action and then the Down action, as a
-  meter does ("both will be executed"). `$MouseX$` / `$MouseY$` (any case, as in version 2.2.2) are whole points from
+  pointer comes over the skin / leaves it. A double click runs the DoubleClick action when set, falling back to the corresponding Down action when DoubleClick is empty. `$MouseX$` / `$MouseY$` (any case, as in version 2.2.2) are whole points from
   the skin's top-left corner; with RelativeToSkin=0 they are screen coordinates with 0,0 at the primary screen's
   top-left corner, the coordinates `!Move` uses. `$MouseX:%$` / `$MouseY:%$` stay as written (only the two are
   documented). The measure's value is 0.
@@ -836,17 +835,14 @@ through `Skin.pointerEvent` (the skin window's mouse rules are in app.md).
   closes the overlay.
 - Status: emulated
 
-### UpdateRate
-- Windows (Rainmeter): documented for version 3.0 only: "UpdateRate can be set from default 20 to set the interval (in
-  milliseconds) for executing the plugin's move and drag actions". Version 3.1 moved to "threading instead of timers"
-  and the option left the documentation; skins still carry `UpdateRate=20` (Monstercat Visualizer's settings skins, for
-  example).
-- Mac (Deskset): move and drag actions run at most once per UpdateRate milliseconds (default 20; 0 = on every move; at
-  most 10 000). A move within the interval waits; only the newest waiting position runs, when the interval ends or right
-  before the measure's next other action, so a release always comes after the final drag position.
-- Why: judgment — the documented meaning; it also spares skins whose drag action writes a file (`!WriteKeyValue`) on
+### Delay / UpdateRate
+- Windows (Rainmeter): Rainmeter 5.0 `Measure=Mouse` documents `Delay` (default 16 ms; version 3.0 `UpdateRate`) for throttling move and drag actions.
+- Mac (Deskset): move and drag actions run at most once per `Delay` (or legacy `UpdateRate`, default 16; 0 = on every move; at
+  most 10 000) milliseconds. A move within the interval waits; only the newest waiting position runs, when the interval ends or right
+  before the measure's next other action, so a release always comes after the final drag position. Invalid `CaptureOverlayCursorName` values log an error and fall back to `ARROW`.
+- Why: the documented 5.0 behavior; it also spares skins whose drag action writes a file (`!WriteKeyValue`) on
   every move.
-- Skin impact: by default move and drag actions run at most 50 times a second; the last position is never lost.
+- Skin impact: by default move and drag actions run at most ~62 times a second (`Delay=16`); the last position is never lost.
 - Status: emulated
 
 ### Options of older versions

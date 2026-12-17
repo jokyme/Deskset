@@ -155,11 +155,14 @@ final class SkinSelectionController {
         let vertical: Edge = point.y <= (size.height - pixel) / 2 ? .top : .bottom
         let x = max(0, min(point.x, size.width - pixel - point.x))
         let y = max(0, min(point.y, size.height - pixel - point.y))
-        let edgeX = min(10 * pixel, max(pixel, size.width / 2))
-        let edgeY = min(10 * pixel, max(pixel, size.height / 2))
+        let widthPixels = floor(size.width / pixel)
+        let heightPixels = floor(size.height / pixel)
+        let edgeX = min(10 * pixel, max(pixel, floor(widthPixels / 3) * pixel))
+        let edgeY = min(10 * pixel, max(pixel, floor(heightPixels / 3) * pixel))
         guard x < edgeX || y < edgeY else { return [] }
-        if x < min(20 * pixel, max(pixel, size.width / 2)),
-           y < min(20 * pixel, max(pixel, size.height / 2)) { return horizontal.union(vertical) }
+        let cornerX = min(20 * pixel, max(edgeX, floor(widthPixels / 2) * pixel))
+        let cornerY = min(20 * pixel, max(edgeY, floor(heightPixels / 2) * pixel))
+        if x < cornerX, y < cornerY { return horizontal.union(vertical) }
         return x < edgeX ? horizontal : vertical
     }
 

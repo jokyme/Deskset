@@ -13,11 +13,12 @@ extension Win7AudioCommand {
         case .toggleNext: return .nextOutput
         case .togglePrevious: return .previousOutput
         case .setOutputIndex(let n): return .selectOutput(n)
+        case .changeOutputIndex(let step): return step >= 0 ? .nextOutput : .previousOutput
         case .toggleMute: return .toggleMute
         case .mute: return .mute
         case .unmute: return .unmute
-        case .setVolume(let v): return .setVolume(v)
-        case .changeVolume(let v): return .changeVolume(v)
+        case .setVolume(let v), .setVolumeKeepingMute(let v): return .setVolume(v)
+        case .changeVolume(let v), .changeVolumeKeepingMute(let v): return .changeVolume(v)
         }
     }
 }

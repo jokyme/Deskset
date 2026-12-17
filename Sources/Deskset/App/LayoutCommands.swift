@@ -38,7 +38,7 @@ enum LayoutCommand: Equatable {
             guard args.count <= 2 else {
                 return .invalid("use Deskset '!About' [Log|Skins|Plugins|Version]")
             }
-            return .command(.about(args.count == 2 ? AboutWindowController.Tab.parse(args[1]) : .version))
+            return .command(.about(args.count == 2 ? AboutWindowController.Tab.parse(args[1]) : .log))
         case "!debug":
             guard args.count <= 3 else {
                 return .invalid("use Deskset '!Debug' [Log|Display|Network|Plugins|Skin] [Config]")
@@ -312,7 +312,7 @@ extension AppController {
             showManageWindow(selecting: nil, file: nil, tab: .layouts)
             completion(true)
         case .command(.about(let tab)):
-            showAbout(tab: tab)
+            handleAboutTab(tab)
             completion(true)
         case .command(.debug(let tab, let config)):
             showDebug(tab: tab, config: config)

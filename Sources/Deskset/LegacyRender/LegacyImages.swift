@@ -163,6 +163,7 @@ enum LegacyImages {
     /// The current decoded version of the file, or nil when it is missing or cannot be decoded. Any thread.
     static func entry(atPath path: String) -> Entry? {
         if MacSymbol.isSymbolPath(path) { return symbolEntry(path) }
+        if FileViewIcons.isMemoryPath(path) { return memoryIconEntry(path) }
         // A file decoded at a smaller size is cached under its own path, and checked and decoded as the file.
         let request = decodeRequest(path)
         let file = request?.file ?? path
@@ -280,6 +281,22 @@ enum LegacyImages {
     /// The rendered symbol of a symbol path (`MacSymbol.path`), nil when macOS has no such symbol. Rendered once, by one
     /// thread at a time, like a file is decoded; kept until evicted or purged (a symbol never changes).
     private static func symbolEntry(_ path: String) -> Entry? {
+        virtualEntry(path, cacheFailure: { true }) {
+            guard let rendered = MacSymbol(path: path).flatMap(LegacySymbolImages.render) else { return nil }
+            let density = Density(x: CGFloat(rendered.image.width) / rendered.pointSize.width,
+                                  y: CGFloat(rendered.image.height) / rendered.pointSize.height)
+            return (rendered.image, 1, density)
+        }
+    }
+
+    private static func memoryIconEntry(_ path: String) -> Entry? {
+        virtualEntry(path, cacheFailure: { FileViewIcons.memoryIconData(forPath: path) != nil }) {
+            FileViewIcons.memoryIconData(forPath: path).flatMap { decodeData($0) }
+        }
+    }
+
+    private static func virtualEntry(_ path: String, cacheFailure: () -> Bool,
+                                     make: () -> (image: CGImage, orientation: Int, density: Density)?) -> Entry? {
         while true {
             condition.lock()
             let now = ProcessInfo.processInfo.systemUptime
@@ -300,23 +317,22 @@ enum LegacyImages {
             let purged = purges
             condition.unlock()
 
-            let rendered = MacSymbol(path: path).flatMap(LegacySymbolImages.render)
+            let rendered = make()
+            let shouldCacheFailure = rendered == nil ? cacheFailure() : false
 
             condition.lock()
             defer { condition.unlock() }
             finish(.file(path))
             let keep = purges == purged
             guard let rendered else {
-                if keep {
+                if keep && shouldCacheFailure {
                     if symbolFailures.count >= 1024 { symbolFailures.removeAll() }
                     symbolFailures.insert(path)
                 }
                 return nil
             }
-            let density = Density(x: CGFloat(rendered.image.width) / rendered.pointSize.width,
-                                  y: CGFloat(rendered.image.height) / rendered.pointSize.height)
-            let e = Entry(image: rendered.image, exifOrientation: 1, generation: nextGeneration, stamp: nil, now: now,
-                          density: density)
+            let e = Entry(image: rendered.image, exifOrientation: rendered.orientation, generation: nextGeneration,
+                          stamp: nil, now: now, density: rendered.density)
             nextGeneration += 1
             guard keep else { return e }
             entries[path] = e
@@ -397,6 +413,19 @@ enum LegacyImages {
         let url = URL(fileURLWithPath: path) as CFURL
         guard let source = CGImageSourceCreateWithURL(url, [kCGImageSourceShouldCache: false] as CFDictionary)
         else { return nil }
+        return decodeSource(source, maxPixelSide: maxPixelSide)
+    }
+
+    private static func decodeData(_ data: Data) -> (image: CGImage, orientation: Int, density: Density)? {
+        guard !data.isEmpty,
+              let source = CGImageSourceCreateWithData(data as CFData,
+                                                       [kCGImageSourceShouldCache: false] as CFDictionary)
+        else { return nil }
+        return decodeSource(source, maxPixelSide: nil)
+    }
+
+    private static func decodeSource(_ source: CGImageSource, maxPixelSide: Int? = nil)
+        -> (image: CGImage, orientation: Int, density: Density)? {
         let count = CGImageSourceGetCount(source)
         guard count > 0 else { return nil }
         func pixelSize(_ i: Int) -> (Int, Int, Int) {
@@ -459,7 +488,8 @@ enum LegacyImages {
     /// from the full decode; every query of this type takes it (sizes stay the file's, in points). `path` itself when
     /// that is no smaller than a full decode, or for a symbol.
     static func drawnPath(_ path: String, maxPixelSide: Int) -> String {
-        guard !MacSymbol.isSymbolPath(path), decodeRequest(path) == nil, maxPixelSide > 0,
+        guard !MacSymbol.isSymbolPath(path), !FileViewIcons.isMemoryPath(path), decodeRequest(path) == nil,
+              maxPixelSide > 0,
               let header = header(atPath: path), maxPixelSide < max(header.width, header.height),
               maxPixelSide < maxDecodeSide else { return path }
         return path + decodeMarker + String(maxPixelSide)
@@ -513,7 +543,7 @@ enum LegacyImages {
 
     /// The header of a large file that is not decoded now (nil otherwise: ask its entry).
     private static func largeHeader(_ path: String) -> Header? {
-        guard !MacSymbol.isSymbolPath(path) else { return nil }
+        guard !MacSymbol.isSymbolPath(path), !FileViewIcons.isMemoryPath(path) else { return nil }
         let request = decodeRequest(path)
         let file = request?.file ?? path
         if request == nil, let stamp = lookupStamp(file),

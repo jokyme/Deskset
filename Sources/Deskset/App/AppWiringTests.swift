@@ -509,7 +509,8 @@ extension AppSelfTest {
                 c.skin.update()
                 return !measure.stringValue.isEmpty
             }
-            t.equal(measure.stringValue, skinDir.appendingPathComponent("icon1.ico").path)
+            t.check(FileViewIcons.isMemoryPath(measure.stringValue), "omitted IconPath uses in-memory icon delivery")
+            t.check(!FileManager.default.fileExists(atPath: skinDir.appendingPathComponent("icon1.ico").path))
             t.equal(Images.cgImage(atPath: measure.stringValue)?.width, 32, "IconSize=Medium is 32 pixels")
         }
     }

@@ -77,15 +77,30 @@ public final class LineMeter: Meter {
         case "miterorbevel": lineJoin = .miterOrBevel
         default: lineJoin = .miter
         }
-        let parsedMiter = joinParts.count >= 2 ? Formula.withLookup({ [unowned skin = self.skin, unowned self] in
-            skin.formulaValue(of: $0, from: self)
-        }) {
-            OptionValue.number(joinParts[1])
-        } : nil
-        if let ml = parsedMiter, ml.isFinite {
-            miterLimit = ml.clamped(1, 1000)
+        let rawMiter: Double?
+        var hasExplicitMiter = false
+        if joinParts.count >= 2 {
+            hasExplicitMiter = true
+            rawMiter = Formula.withLookup({ [unowned skin = self.skin, unowned self] in
+                skin.formulaValue(of: $0, from: self)
+            }) {
+                OptionValue.number(joinParts[1])
+            }
+        } else if let raw = option("MiterLimit")?.trimmingCharacters(in: .whitespaces), !raw.isEmpty {
+            hasExplicitMiter = true
+            rawMiter = optionalDouble("MiterLimit")
         } else {
-            miterLimit = double("MiterLimit", 10).clamped(1, 1000)
+            rawMiter = nil
+        }
+        if hasExplicitMiter {
+            if let ml = rawMiter, ml.isFinite, ml > 0 {
+                miterLimit = min(ml, 1000)
+            } else {
+                skin.logOnce("[\(name)] Invalid MiterLimit (must be positive); using 10.0", level: .error)
+                miterLimit = 10.0
+            }
+        } else {
+            miterLimit = 10.0
         }
         horizontalLines = bool("HorizontalLines", false)
         horizontalLineColor = color("HorizontalLineColor", .black)
@@ -109,13 +124,15 @@ public final class LineMeter: Meter {
         var lo = Double.infinity, hi = -Double.infinity
         for line in lines {
             guard let m = line.measure else { continue }
-            lo = min(lo, m.minValue)
             if autoScale {
+                lo = min(lo, m.minValue * line.scale)
                 if let e = line.history.extremes {
-                    lo = min(lo, e.min)
-                    hi = max(hi, e.max)
+                    let a = e.min * line.scale, b = e.max * line.scale
+                    lo = min(lo, min(a, b))
+                    hi = max(hi, max(a, b))
                 }
             } else {
+                lo = min(lo, m.minValue)
                 hi = max(hi, m.maxValue)
             }
         }
@@ -124,11 +141,10 @@ public final class LineMeter: Meter {
         (rangeMin, rangeMax) = GraphRange.normalized(lo, hi)
     }
 
-    /// Value of `line` `age` samples ago, mapped to 0…1 on the value axis (Scale applied unless AutoScale).
+    /// Value of `line` `age` samples ago, mapped to 0…1 on the value axis (Scale applied for both fixed and AutoScale).
     public func fraction(line: Int, age: Int) -> Double {
         guard lines.indices.contains(line) else { return 0 }
-        var v = lines[line].history.value(age: age)
-        if !autoScale { v *= lines[line].scale }
+        let v = lines[line].history.value(age: age) * lines[line].scale
         return GraphRange.fraction(v, rangeMin, rangeMax)
     }
 

@@ -186,7 +186,7 @@ extension SkinWindowController {
                                      tab: tabName.caseInsensitiveCompare("Layouts") == .orderedSame ? .layouts : .skins)
             }
         case "about":
-            app.showAbout(tab: arg(0).isEmpty ? .version : AboutWindowController.Tab.parse(arg(0)))
+            app.handleAboutBang(arg(0))
         case "debug":
             let tab = DebugWindowController.Tab.parse(arg(0))
             let selectedConfig = arg(1).isEmpty ? (tab == .skins ? config : nil) : arg(1)
@@ -307,7 +307,9 @@ enum WindowPosition {
     static func parse(_ raw: String, endLetter: Character) -> Coordinate? {
         var text = raw.trimmingCharacters(in: .whitespaces)
         var screen: Int?
-        if let at = text.lastIndex(of: "@") {
+        if let at = text.lastIndex(of: "@"),
+           text[at...].firstIndex(of: "]") == nil,
+           text[at...].firstIndex(of: ")") == nil {
             let number = text[text.index(after: at)...].trimmingCharacters(in: .whitespaces)
             guard let n = Int(number), (0...32).contains(n) else { return nil }
             screen = n
@@ -324,7 +326,7 @@ enum WindowPosition {
             }
             text = text.trimmingCharacters(in: .whitespaces)
         }
-        guard let value = OptionValue.number(text), value.isFinite else { return nil }
+        guard let value = LayoutStateCodec.evaluateConfigNumber(text), value.isFinite else { return nil }
         return Coordinate(value: min(max(value, -1e6), 1e6), percent: percent, fromEnd: fromEnd, screen: screen)
     }
 

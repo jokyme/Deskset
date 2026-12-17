@@ -18,23 +18,30 @@ enum Win7AudioCommand: Equatable {
     case toggleNext
     case togglePrevious
     case setOutputIndex(Int)
+    case changeOutputIndex(Int)
     case toggleMute
     case mute
     case unmute
     case setVolume(Double)
+    case setVolumeKeepingMute(Double)
     case changeVolume(Double)
+    case changeVolumeKeepingMute(Double)
 
-    /// `ChangeVolume +5`, `SetVolume 50`, `SetOutputIndex 2` (case-insensitive); nil when unknown or when a number
-    /// is missing.
+    /// `ChangeVolume +5`, `SetVolume 50`, `SetOutputIndex 2`, `SetOutputIndex +1` (case-insensitive); nil when unknown
+    /// or when a number is missing.
     static func parse(_ text: String) -> Win7AudioCommand? {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = trimmed.split(maxSplits: 1, whereSeparator: { $0 == " " || $0 == "\t" })
         guard let first = parts.first else { return nil }
         let argument = parts.count > 1 ? String(parts[1]).trimmingCharacters(in: .whitespaces) : ""
+        let isSigned = argument.hasPrefix("+") || argument.hasPrefix("-")
         func number() -> Double? {
             if let v = Double(argument), v.isFinite { return v }
-            guard let v = OptionValue.number(argument), v.isFinite else { return nil }
-            return v
+            if let v = OptionValue.number(argument), v.isFinite { return v }
+            if argument.hasPrefix("+"), let v = OptionValue.number(String(argument.dropFirst())), v.isFinite {
+                return v
+            }
+            return nil
         }
         switch first.lowercased() {
         case "togglenext": return .toggleNext
@@ -43,8 +50,14 @@ enum Win7AudioCommand: Equatable {
         case "mute": return .mute
         case "unmute": return .unmute
         case "setvolume": return number().map { .setVolume($0) }
+        case "namespacedsetvolume":
+            return number().map { isSigned ? .changeVolumeKeepingMute($0) : .setVolumeKeepingMute($0) }
         case "changevolume": return number().map { .changeVolume($0) }
-        case "setoutputindex": return number().map { .setOutputIndex(Int($0.rounded(.towardZero).clamped(-1e9, 1e9))) }
+        case "setoutputindex":
+            return number().map {
+                let n = Int($0.rounded(.towardZero).clamped(-1e9, 1e9))
+                return isSigned ? .changeOutputIndex(n) : .setOutputIndex(n)
+            }
         default: return nil
         }
     }
@@ -65,10 +78,16 @@ enum Win7AudioCommand: Equatable {
         case .setVolume(let v):
             guard output.canSetVolume else { return "the output device has no volume control" }
             system.setOutputVolume(v.clamped(0, 100) / 100)
+        case .setVolumeKeepingMute(let v):
+            guard output.canSetVolume else { return "the output device has no volume control" }
+            system.setOutputVolume(v.clamped(0, 100) / 100, keepMute: true)
         case .changeVolume(let delta):
             guard output.canSetVolume else { return "the output device has no volume control" }
             // From the volume at the moment of the change (another skin may be changing it too), not `output`'s.
             system.changeOutputVolume(byPercent: delta)
+        case .changeVolumeKeepingMute(let delta):
+            guard output.canSetVolume else { return "the output device has no volume control" }
+            system.changeOutputVolume(byPercent: delta, keepMute: true)
         case .toggleNext, .togglePrevious:
             let devices = snapshot.outputDevices
             guard !devices.isEmpty else { return "there is no audio output device" }
@@ -79,6 +98,14 @@ enum Win7AudioCommand: Equatable {
             } else {
                 next = self == .toggleNext ? 0 : devices.count - 1
             }
+            if devices[next].id != snapshot.defaultOutput { system.setDefaultOutput(devices[next].id) }
+        case .changeOutputIndex(let step):
+            let devices = snapshot.outputDevices
+            guard !devices.isEmpty else { return "there is no audio output device" }
+            guard step != 0 else { return nil }
+            let count = devices.count
+            let current = devices.firstIndex { $0.id == snapshot.defaultOutput } ?? (step >= 0 ? count - 1 : 0)
+            let next = ((current + (step % count)) + count) % count
             if devices[next].id != snapshot.defaultOutput { system.setDefaultOutput(devices[next].id) }
         case .setOutputIndex(let n):
             let devices = snapshot.outputDevices

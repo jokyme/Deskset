@@ -160,7 +160,8 @@ package enum ImageRenderer {
 
     package static func drawnDecodePath(_ path: String, options: ImageOptions, drawn: CGSize, fit: Bool,
                                 target: DrawTarget) -> String {
-        guard !MacSymbol.isSymbolPath(path), drawn.width > 0, drawn.height > 0, drawn.width.isFinite,
+        guard !MacSymbol.isSymbolPath(path), !FileViewIcons.isMemoryPath(path), drawn.width > 0, drawn.height > 0,
+              drawn.width.isFinite,
               drawn.height.isFinite, let header = Images.header(atPath: path) else { return path }
         let shown = options.displaySize(imageWidth: Double(header.width), imageHeight: Double(header.height),
                                         exifOrientation: header.orientation)

@@ -95,6 +95,13 @@ enum SkinSelectionSelfTests {
                 t.equal(SkinSelectionController.edge(at: .zero, size: tiny, backingScale: scale), [.left, .top])
                 t.equal(SkinSelectionController.edge(at: NSPoint(x: 5 / scale, y: 3 / scale),
                                                      size: tiny, backingScale: scale), [.right, .bottom])
+                t.equal(SkinSelectionController.edge(at: NSPoint(x: 2.5 / scale, y: 1.5 / scale),
+                                                     size: tiny, backingScale: scale), [],
+                        "even a 6x4 physical-pixel skin leaves a draggable center")
+                let small18 = NSSize(width: 18 / scale, height: 18 / scale)
+                t.equal(SkinSelectionController.edge(at: NSPoint(x: 9 / scale, y: 9 / scale),
+                                                     size: small18, backingScale: scale), [],
+                        "an 18x18 physical-pixel skin leaves a 6x6 draggable center")
             }
             t.equal(SkinSelectionController.edge(at: .zero, size: .zero, backingScale: 2), [])
             t.check(SkinSelectionController.isSelectionGesture([.control, .option]))

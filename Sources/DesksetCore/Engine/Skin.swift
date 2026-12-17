@@ -30,7 +30,8 @@ public struct SkinSettings {
     /// General image options of `Background` ("All general image options are valid for Background": ImageCrop,
     /// ImageRotate, ImageFlip, Greyscale, ImageTint…), read from `[Rainmeter]` when the skin loads.
     public var backgroundImageOptions = ImageOptions()
-    /// `BackgroundMargins=L,T,R,B`: unscaled edges of the background image for `BackgroundMode=3`.
+    /// `BackgroundMargins=L,T,R,B`: unscaled edges of the background image for `BackgroundMode=3`, or minimum left/top
+    /// size and added right/bottom padding for `BackgroundMode=2`.
     public var backgroundMargins = SkinInsets.zero
     public var solidColor = RGBA.clear
     public var solidColor2: RGBA?
@@ -420,9 +421,16 @@ public final class Skin {
     /// Incremented by `close()`: pending `!Delay` continuations of an older generation are dropped.
     private var generation = 0
     private var closed = false
+    public enum VisibilityState: Equatable, Sendable {
+        case visible
+        case covered
+        case hidden
+    }
+
     private var pendingWakeAction = false
     private var pendingDisplayMetricsAction = false
-    private var lastVisibilityState: Bool?
+    private var lastVisibilityState: VisibilityState?
+    private var pendingInitialHidden = false
     private var hadInvisiblePhase = false
     private var lastTickUptime: Double?
     public var canRunVisibilityUpdate: Bool { actionContext.updateDepth == 0 }
@@ -613,6 +621,7 @@ public final class Skin {
         followsDefaultZoom = false
         pendingDisplayMetricsAction = false
         lastVisibilityState = nil
+        pendingInitialHidden = false
         hadInvisiblePhase = false
         lastTickUptime = nil
         let builtins = builtInVariables()
@@ -777,6 +786,9 @@ public final class Skin {
         let parsedUpdate = parseUpdateOption(s.option("Update"), in: s)
         st.update = parsedUpdate.update
         st.invisibleUpdate = parsedUpdate.invisibleUpdate
+        if let mode = s.option("UpdateMode")?.trimmingCharacters(in: .whitespaces), !mode.isEmpty {
+            logOnce("[Rainmeter] UpdateMode is deprecated and ignored", level: .warning)
+        }
         st.defaultUpdateDivider = s.int("DefaultUpdateDivider", 1)
         settings.defaultUpdateDivider = st.defaultUpdateDivider
         st.dynamicWindowSize = s.bool("DynamicWindowSize", false)
@@ -798,7 +810,7 @@ public final class Skin {
         st.bevelType = s.int("BevelType", 0)
         st.bevelColor = s.option("BevelColor").flatMap(OptionValue.color)
         st.bevelColor2 = s.option("BevelColor2").flatMap(OptionValue.color)
-        st.accurateText = s.bool("AccurateText", st.syntaxVersion >= 2)
+        st.accurateText = st.syntaxVersion >= 2 ? true : s.bool("AccurateText", false)
         st.onRefreshAction = s.actionOption("OnRefreshAction")
         st.onUpdateAction = s.actionOption("OnUpdateAction")
         st.onCloseAction = s.actionOption("OnCloseAction")
@@ -1063,10 +1075,20 @@ public final class Skin {
         }
         environmentValid = false
         let envVisible = currentEnvironment().visible
+        let currentVisState: VisibilityState = {
+            if let prev = lastVisibilityState {
+                if envVisible { return .visible }
+                return prev == .hidden ? .hidden : .covered
+            }
+            if pendingInitialHidden { return .hidden }
+            return envVisible ? .visible : .covered
+        }()
+        var fireInitialVisibility = false
         if lastVisibilityState == nil {
-            lastVisibilityState = envVisible
-        } else if lastVisibilityState != envVisible {
-            lastVisibilityState = envVisible
+            lastVisibilityState = currentVisState
+            fireInitialVisibility = true
+        } else if lastVisibilityState != currentVisState {
+            lastVisibilityState = currentVisState
             if !envVisible { hadInvisiblePhase = true }
             if !settings.onVisibilityChangeAction.isEmpty {
                 execute(settings.onVisibilityChangeAction, from: rainmeterSection)
@@ -1128,6 +1150,10 @@ public final class Skin {
         }
         if !settings.onUpdateAction.isEmpty {
             execute(settings.onUpdateAction, from: rainmeterSection)
+        }
+        if fireInitialVisibility, !settings.onVisibilityChangeAction.isEmpty {
+            if closed { return }
+            execute(settings.onVisibilityChangeAction, from: rainmeterSection)
         }
         if pendingWakeAction {
             pendingWakeAction = false
@@ -1327,11 +1353,17 @@ public final class Skin {
         // that update computes it.
         guard updateCount > 0 else { return }
         sizeComputed = true
-        var w = 0.0, h = 0.0
+        let mode2Margins = settings.backgroundMode == 2 ? settings.backgroundMargins : .zero
+        var w = settings.backgroundMode == 2 ? max(0, mode2Margins.left) : 0.0
+        var h = settings.backgroundMode == 2 ? max(0, mode2Margins.top) : 0.0
         // Content meters are clipped to their container, so only the container counts.
         for meter in meters where !meter.hidden && meter.container == nil {
             w = max(w, meter.frame.maxX)
             h = max(h, meter.frame.maxY)
+        }
+        if settings.backgroundMode == 2 {
+            w = max(0, w + mode2Margins.right)
+            h = max(0, h + mode2Margins.bottom)
         }
         // BackgroundMode=0 draws the image at its own size — after ImageCrop / ImageRotate (and EXIF orientation when
         // asked for) — so the window is at least that big.
@@ -1503,21 +1535,22 @@ public final class Skin {
         }
     }
 
-    /// Runs `OnVisibilityChangeAction` when skin visibility transitions between visible (`1`) and invisible (`0`),
+    /// Runs `OnVisibilityChangeAction` when skin visibility transitions among `.visible`, `.covered`, and `.hidden`,
     /// and marks invisible tick tracking when hidden/occluded.
-    public func visibilityDidChange(visible: Bool) {
+    public func visibilityDidChange(visible: Bool, hidden: Bool = false) {
         assertOwned()
         beginWork()
         defer { endWork() }
         guard !closed else { return }
         environmentValid = false
-        if !visible { hadInvisiblePhase = true }
+        if !visible || hidden { hadInvisiblePhase = true }
+        let newState: VisibilityState = hidden ? .hidden : (visible ? .visible : .covered)
         if lastVisibilityState == nil {
-            lastVisibilityState = visible
+            pendingInitialHidden = hidden
             return
         }
-        guard lastVisibilityState != visible else { return }
-        lastVisibilityState = visible
+        guard lastVisibilityState != newState else { return }
+        lastVisibilityState = newState
         if !settings.onVisibilityChangeAction.isEmpty {
             execute(settings.onVisibilityChangeAction, from: rainmeterSection)
         }
@@ -2231,6 +2264,12 @@ public final class Skin {
         environmentValid = false
     }
 
+    /// Fresh window frame in screen coordinates (refreshes the cached host environment at top level).
+    func freshWindowFrame() -> SkinRect {
+        if actionContext.depth == 0 && actionContext.updateDepth == 0 { environmentValid = false }
+        return currentEnvironment().windowFrame
+    }
+
     /// Host facts, fetched at most once per update / top-level action.
     func currentEnvironment() -> SkinEnvironment {
         if !environmentValid {
@@ -2361,6 +2400,8 @@ public final class Skin {
     ///
     /// A skin whose writes go to a recording's sandbox sees the copies of the files it wrote there (`readablePath`).
     public func imageFilePath(_ name: String, imagePath: String) -> String {
+        let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if FileViewIcons.isMemoryPath(trimmedName) { return trimmedName }
         let trimmedPath = imagePath.trimmingCharacters(in: .whitespaces)
         let path: String
         if trimmedPath.isEmpty {
@@ -2536,6 +2577,26 @@ public final class Skin {
     /// `literalArguments`: indices of arguments written in `"""magic quotes"""`, which are "treated strictly
     /// literal" — no `(formula)` evaluation for `!SetVariable` / `!WriteKeyValue` / `!SetOption` values.
     func perform(_ bang: Bang, from section: SkinSection?, literalArguments: Set<Int>) {
+        if bang.name.hasPrefix("skin:") {
+            let sub = String(bang.name.dropFirst(5))
+            if sub.contains(":"), let def = BangCatalog.definition(for: bang.name) {
+                guard let target = def.configArgument(in: bang.args) else { return }
+                let innerArgs = Array(bang.args.dropFirst())
+                let innerLiteral = Set(literalArguments.compactMap { $0 > 0 ? $0 - 1 : nil })
+                let innerBang = Bang(name: sub, args: innerArgs, literalArguments: innerLiteral)
+                if !isOwnConfig(target) {
+                    if target == "*" {
+                        perform(innerBang, from: nil, literalArguments: innerLiteral)
+                        host?.skin(self, forward: innerBang, toConfig: "*")
+                    } else {
+                        host?.skin(self, forward: innerBang, toConfig: target)
+                    }
+                } else {
+                    perform(innerBang, from: section, literalArguments: innerLiteral)
+                }
+                return
+            }
+        }
         if let unwrapped = Skin.unwrapSkinBang(bang, literal: literalArguments) {
             perform(unwrapped, from: section, literalArguments: unwrapped.literalArguments)
             return
@@ -2660,7 +2721,7 @@ public final class Skin {
         case ("recyclemanager", "emptybin"): command = "EmptyBin"
         case ("recyclemanager", "emptybinsilent"): command = "EmptyBinSilent"
         case ("recyclemanager", "openbin"): command = "OpenBin"
-        case ("audio", "setvolume"): command = withExtra("SetVolume")
+        case ("audio", "setvolume"): command = withExtra("NamespacedSetVolume")
         case ("audio", "changevolume"): command = withExtra("ChangeVolume")
         case ("audio", "setoutputindex"): command = withExtra("SetOutputIndex")
         case ("audio", "mute"): command = "Mute"
@@ -2668,7 +2729,7 @@ public final class Skin {
         case ("audio", "togglemute"): command = "ToggleMute"
         case ("nowplaying", "play"): command = "Play"
         case ("nowplaying", "pause"): command = "Pause"
-        case ("nowplaying", "playpause"): command = "PlayPause"
+        case ("nowplaying", "playpause"), ("nowplaying", "toggleplay"): command = "PlayPause"
         case ("nowplaying", "stop"): command = "Stop"
         case ("nowplaying", "next"): command = "Next"
         case ("nowplaying", "previous"): command = "Previous"
@@ -2697,7 +2758,8 @@ public final class Skin {
         "recyclemanager:emptybin": 0, "recyclemanager:emptybinsilent": 0, "recyclemanager:openbin": 0,
         "audio:setvolume": 1, "audio:changevolume": 1, "audio:setoutputindex": 1,
         "audio:mute": 0, "audio:unmute": 0, "audio:togglemute": 0,
-        "nowplaying:play": 0, "nowplaying:pause": 0, "nowplaying:playpause": 0, "nowplaying:stop": 0,
+        "nowplaying:play": 0, "nowplaying:pause": 0, "nowplaying:playpause": 0, "nowplaying:toggleplay": 0,
+        "nowplaying:stop": 0,
         "nowplaying:next": 0, "nowplaying:previous": 0, "nowplaying:openplayer": 0,
         "nowplaying:closeplayer": 0, "nowplaying:toggleplayer": 0,
         "nowplaying:setposition": 1, "nowplaying:setrating": 1, "nowplaying:setshuffle": 1,
@@ -2965,6 +3027,8 @@ public final class Skin {
                     host?.skin(self, forward: forwarded, toConfig: rawSetting)
                 }
                 return
+            } else {
+                forceEnableVisibleMode = true
             }
             _ = host?.skin(self, handle: Bang(name: "forceenablevisiblemode",
                                               args: [forceEnableVisibleMode ? "1" : "0"]))

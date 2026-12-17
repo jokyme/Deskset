@@ -347,7 +347,8 @@ enum DrawingCacheCheck {
     static func imageFiles(of skin: Skin, under root: URL) -> [String] {
         var paths: [String] = []
         func add(_ path: String?) {
-            guard let path, !MacSymbol.isSymbolPath(path), path.hasPrefix(root.path), !paths.contains(path),
+            guard let path, !MacSymbol.isSymbolPath(path), !FileViewIcons.isMemoryPath(path),
+                  path.hasPrefix(root.path), !paths.contains(path),
                   ["png", "jpg", "jpeg"].contains((path as NSString).pathExtension.lowercased()),
                   FileManager.default.fileExists(atPath: path) else { return }
             paths.append(path)

@@ -417,7 +417,7 @@ enum NowPlayingRequest: Equatable {
         switch verb {
         case "play": return .play
         case "pause": return .pause
-        case "playpause": return .playPause
+        case "playpause", "toggleplay": return .playPause
         case "stop": return .stop
         case "next": return .next
         case "previous": return .previous
@@ -441,7 +441,7 @@ enum NowPlayingRequest: Equatable {
         case "nexttrack": return .next
         case "pause": return .pause
         case "play": return .play
-        case "playpause": return .playPause
+        case "playpause", "toggleplay": return .playPause
         case "previoustrack": return .previous
         case "resume": return .resume
         case "rewind": return .rewind

@@ -50,7 +50,17 @@ struct SkinState: Codable, Equatable {
     /// the window instead of being the primary one.
     var autoSelectScreen: Bool = false
     /// `Zoom` in Rainmeter.ini: an integer percentage; nil follows the application's DefaultZoom.
-    var zoomOverridePercent: Int?
+    var zoomOverridePercent: Int? {
+        didSet {
+            if zoomOverridePercent != zoomExpressionPercent {
+                zoomExpression = nil
+                zoomExpressionPercent = nil
+            }
+        }
+    }
+    /// Preserves an unmodified `Zoom=(...)` formula from `Rainmeter.ini` across layout saves.
+    var zoomExpression: String?
+    var zoomExpressionPercent: Int?
     /// The previous state.json multiplier remains the on-disk format. Explicit 100% differs from Default.
     var zoomFactor: Double {
         get { Double(zoomOverridePercent ?? 100) / 100 }
@@ -72,7 +82,8 @@ struct SkinState: Codable, Equatable {
     private enum CodingKeys: String, CodingKey, CaseIterable {
         case file, active, x, y, windowX, windowY, anchorX, anchorY, group, dragGroup, activeVariant, layoutOptions,
              alwaysOnTop, draggable, clickThrough, keepOnScreen, snapEdges, alphaValue,
-             savePosition, loadOrder, fadeDuration, onHover, startHidden, autoSelectScreen, zoomFactor
+             savePosition, loadOrder, fadeDuration, onHover, startHidden, autoSelectScreen, zoomFactor,
+             zoomExpression, zoomExpressionPercent
     }
 
     private static let knownKeys = Set(CodingKeys.allCases.map(\.rawValue))
@@ -116,6 +127,12 @@ struct SkinState: Codable, Equatable {
         autoSelectScreen = value(.autoSelectScreen, d.autoSelectScreen)
         zoomOverridePercent = ((try? c.decodeIfPresent(Double.self, forKey: .zoomFactor)) ?? nil)
             .map(Self.zoomPercent(factor:))
+        let expr = try? c.decodeIfPresent(String.self, forKey: .zoomExpression)
+        let exprPct = try? c.decodeIfPresent(Int.self, forKey: .zoomExpressionPercent)
+        if let expr, let exprPct, exprPct == zoomOverridePercent {
+            zoomExpression = expr
+            zoomExpressionPercent = exprPct
+        }
     }
 
     /// The keys this version knows, then the ones it kept (`unknownKeys`).
@@ -146,6 +163,10 @@ struct SkinState: Codable, Equatable {
         try c.encode(startHidden, forKey: .startHidden)
         try c.encode(autoSelectScreen, forKey: .autoSelectScreen)
         if zoomOverridePercent != nil { try c.encode(zoomFactor, forKey: .zoomFactor) }
+        if let zoomExpression, let zoomExpressionPercent, zoomExpressionPercent == zoomOverridePercent {
+            try c.encode(zoomExpression, forKey: .zoomExpression)
+            try c.encode(zoomExpressionPercent, forKey: .zoomExpressionPercent)
+        }
         var other = encoder.container(keyedBy: AnyCodingKey.self)
         try other.encodeUnknown(unknownKeys, besides: SkinState.knownKeys)
     }

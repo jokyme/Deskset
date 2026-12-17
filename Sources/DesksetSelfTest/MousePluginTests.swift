@@ -161,8 +161,12 @@ private func runMouseActionTests(_ t: TestRunner) {
         skin.pointerEvent(.released(.left), x: 1, y: 1)
         t.equal(log(skin), "", "no release without a press")
         skin.pointerEvent(.pressed(.left, doubleClick: true), x: 5, y: 6)
-        t.equal(log(skin), "over;double 5,6;down 5,6;", "a double click runs both actions (manual)")
+        t.equal(log(skin), "over;double 5,6;", "a double click runs DoubleClickAction when set")
         skin.pointerEvent(.released(.left), x: 5, y: 6)
+        clearLog(skin)
+        skin.pointerEvent(.pressed(.right, doubleClick: true), x: 5, y: 6)
+        t.equal(log(skin), "rdown;", "an empty DoubleClickAction falls back to the corresponding DownAction")
+        skin.pointerEvent(.released(.right), x: 5, y: 6)
         clearLog(skin)
 
         skin.pointerEvent(.pressed(.right, doubleClick: false), x: 1, y: 1)
@@ -182,7 +186,7 @@ private func runMouseActionTests(_ t: TestRunner) {
         skin.pointerEvent(.released(.x1), x: 4, y: 5)
         skin.pointerEvent(.pressed(.x2, doubleClick: true), x: 4, y: 5)
         skin.pointerEvent(.released(.x2), x: 4, y: 5)
-        t.equal(log(skin), "mdown;move 4,5;mdrag;x1up;x2double;x2down;", "middle and side buttons")
+        t.equal(log(skin), "mdown;move 4,5;mdrag;x1up;x2double;", "middle and side buttons")
         clearLog(skin)
         skin.pointerEvent(.scrolled(.scrollUp), x: 7, y: 8)
         skin.pointerEvent(.scrolled(.scrollDown), x: 7, y: 8)
@@ -432,7 +436,7 @@ private func runMouseUpdateRateTests(_ t: TestRunner) {
         skin.pointerEvent(.moved, x: 2, y: 1)
         now += 0.005
         skin.pointerEvent(.moved, x: 3, y: 1)
-        t.equal(log(skin), "1;", "the default UpdateRate is 20 ms")
+        t.equal(log(skin), "1;", "the default Delay is 16 ms")
         now = 100.030
         skin.pointerEvent(.moved, x: 4, y: 1)
         t.equal(log(skin), "1;4;", "the newest position after the interval; older waiting ones are dropped")
