@@ -206,6 +206,26 @@ enum TextEditDrawSelfTests {
             t.check(count(b, color: .init(r: 0, g: 0, b: 255)) > 0)
         }
 
+        t.suite("Runtime: TextEdit drawing: right-edge caret stays visible inside the content clip") {
+            let context = SkinRenderContext()
+            let viewport = SkinRect(x: 20, y: 15, width: 100, height: 30)
+            var rightAligned = style
+            rightAligned.horizontalAlign = .right
+            rightAligned.color = .init(r: 0, g: 0, b: 0, a: 0)
+            let value = "hello"
+            let editing = TextEditingDraw(isFocused: true, caretOffset: value.utf16.count,
+                                          selectionRange: 0..<0, scroll: SkinPoint(),
+                                          caretColor: .init(r: 255, g: 0, b: 0))
+            let draw = TextDraw(text: value, style: rightAligned, frame: viewport, contentFrame: viewport,
+                                anchor: SkinPoint(x: viewport.x, y: viewport.y), editing: editing)
+            let canvas = try bitmap()
+            SkinRenderer.drawString(draw, canvas, context, cycle: 0)
+            let caretPixels = positions(canvas, color: .init(r: 255, g: 0, b: 0))
+            t.check(!caretPixels.isEmpty, "caret at the right edge of right-aligned text is not clipped")
+            t.check(caretPixels.allSatisfy { viewport.contains(x: Double($0 % 200), y: Double($0 / 200)) },
+                    "clamped right-edge caret stays within the content box")
+        }
+
         t.suite("Runtime: TextEdit drawing: scroll translates real text and selection inside the content clip") {
             let context = SkinRenderContext()
             let viewport = SkinRect(x: 20, y: 15, width: 60, height: 25)

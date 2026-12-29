@@ -150,14 +150,21 @@ public final class ScriptMeasure: Measure, SectionVariableFunctions {
             return try self.host(args)
         }
         state.useTimeSource(clock: skin.skinClock, random: skin.random)
+        let pendingBeforeLoad = pending
         lua = state
         if case .failure(let message) = invoke("start", flush: false, { state.callInternal("start", [.text(name)]) }) {
             report(message, level: .error)
+            pending = pendingBeforeLoad
+            closeScript()
+            return
         }
         if case .failure(let message) = invoke("chunk", flush: false, {
             state.run(source, chunkName: "@" + scriptDisplayName)
         }) {
             report(message, level: .error)
+            pending = pendingBeforeLoad
+            closeScript()
+            return
         }
         if skin.settings.syntaxVersion < 2 && !scriptHasUnicodeBOM {
             if case .failure(let message) = invoke("properties", flush: false, {

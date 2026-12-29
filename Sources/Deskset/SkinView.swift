@@ -61,6 +61,8 @@ final class SkinView: NSView {
     private var scrollAccumulator: CGFloat = 0
     private var selectionPress = false
     private var textEditPress = false
+    private var textEditDownPoint: (Double, Double)?
+    private var textEditDragged = false
     private var selectionLayer: CAShapeLayer?
     /// Tooltip areas (skin coordinates) currently registered with AppKit, one per meter with a tooltip.
     private(set) var toolTipRects: [CGRect] = []
@@ -193,6 +195,8 @@ final class SkinView: NSView {
         dragOverride = false
         selectionPress = false
         textEditPress = false
+        textEditDownPoint = nil
+        textEditDragged = false
         rightPressHandled = false
         cursorName = nil
         NSCursor.arrow.set()
@@ -288,6 +292,8 @@ final class SkinView: NSView {
         guard let c = controller, !c.isStopped else { return }
         c.app.skinToolTips.hide(for: self)
         textEditPress = false
+        textEditDownPoint = nil
+        textEditDragged = false
         selectionPress = SkinSelectionController.isSelectionGesture(event.modifierFlags)
         if selectionPress { return }
         if c.isSelected {
@@ -320,7 +326,11 @@ final class SkinView: NSView {
             return
         }
         textEditPress = !dragOverride && c.runtime.snapshot.hitMap.textEdit(at: x, y, images: c.runtime) != nil
-        if textEditPress { c.window.makeFirstResponder(self) }
+        if textEditPress {
+            textEditDownPoint = (x, y)
+            textEditDragged = false
+            c.window.makeFirstResponder(self)
+        }
         dragAllowed = SkinView.leftMouseDown(c, x: x, y: y, clickCount: event.clickCount, override: dragOverride,
                                              extendingTextSelection: event.modifierFlags.contains(.shift))
         if textEditPress { dragAllowed = false }
@@ -396,6 +406,9 @@ final class SkinView: NSView {
         if textEditPress, let c = controller, !c.isStopped {
             guard reportDrag(c, event) else { return }
             let (x, y) = point(event)
+            if let down = textEditDownPoint, hypot(x - down.0, y - down.1) >= 1 {
+                textEditDragged = true
+            }
             c.runtime.send(.textEditSelection(.dragged, x: x, y: y))
             return
         }
@@ -415,7 +428,7 @@ final class SkinView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        defer { released(0); textEditPress = false }
+        defer { released(0); textEditPress = false; textEditDownPoint = nil; textEditDragged = false }
         guard let c = controller, !c.isStopped else { return }
         if selectionPress || SkinSelectionController.isSelectionGesture(event.modifierFlags) {
             selectionPress = false
@@ -437,14 +450,15 @@ final class SkinView: NSView {
             return
         }
         let (x, y) = point(event)
+        let wasTextEditDrag = textEditPress && textEditDragged
         if textEditPress {
             c.runtime.send(.textEditSelection(.dragged, x: x, y: y))
             c.runtime.send(.textEditSelection(.ended, x: x, y: y))
         }
-        if dragged {
+        if dragged || wasTextEditDrag {
             dragged = false
-            // The window's place is saved; a move the skin made meanwhile is dropped.
-            c.endDragPress(moved: true)
+            // Save the window's place after a window drag; a TextEdit selection drag suppresses LeftMouseUpAction.
+            c.endDragPress(moved: !wasTextEditDrag)
             // The press became a drag: it must not count as a click later (LeftMouseUpAction does not run).
             SkinView.endMousePress(c, x: x, y: y)
         } else {

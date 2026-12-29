@@ -1962,4 +1962,52 @@ private func runLuaHardeningTests(_ t: TestRunner) {
         t.check((Double(h.inline("narrowH") ?? "0") ?? 0) > (Double(h.inline("wideH") ?? "0") ?? 0),
                 "SetW immediately re-measures wrapping StringMeter for GetH()")
     }
+
+    t.suite("Lua: load failure frees the Lua state immediately and skips callbacks") {
+        let syntaxFail = try harness(t, """
+            function Update() return 42 end
+            x = = 1
+            """)
+        t.check(syntaxFail.script()?.lua == nil, "syntax error frees Lua state during load")
+        syntaxFail.update()
+        t.equal(syntaxFail.value(), 0)
+        t.equal(syntaxFail.string(), "")
+
+        let chunkFail = try harness(t, """
+            SKIN:Bang('!SetVariable', 'FromBrokenChunk', 'ran')
+            function Initialize()
+              SKIN:Bang('!SetVariable', 'FromBrokenInit', 'ran')
+            end
+            function Update()
+              return 99, 'still-alive'
+            end
+            error('top-level boom')
+            """)
+        t.check(chunkFail.script()?.lua == nil, "top-level chunk error frees Lua state during load")
+        t.check(chunkFail.errors.contains { $0.contains("top-level boom") }, "\(chunkFail.host.logs)")
+        chunkFail.update()
+        t.equal(chunkFail.value(), 0)
+        t.equal(chunkFail.string(), "")
+        t.equal(chunkFail.variable("FromBrokenChunk"), nil, "bangs queued by a failing chunk are discarded")
+        t.equal(chunkFail.variable("FromBrokenInit"), nil, "Initialize does not run after a chunk load failure")
+        chunkFail.command("x = 1")
+        t.check(!chunkFail.logs("!CommandMeasure: the script is not running").isEmpty, "\(chunkFail.host.logs)")
+    }
+
+    t.suite("Lua: patterns support up to 256 captures") {
+        guard let state = LuaState(memoryLimit: 32 << 20, instructionLimit: 0, secondsLimit: 10) else {
+            t.check(false)
+            return
+        }
+        t.equal(state.evaluate("select('#', string.match(string.rep('a', 256), string.rep('(a)', 256)))"),
+                .ok([.number(256)]), "256 byte-mode captures succeed")
+        t.equal(state.evaluate("select('#', string.ucmatch(string.rep('é', 64), string.rep('(é)', 64)))"),
+                .ok([.number(64)]), "Unicode pattern captures beyond 32 succeed")
+        if case .ok(let res) = state.evaluate("select(2, pcall(string.match, string.rep('a', 257), string.rep('(a)', 257)))"),
+           case .string(let message, _)? = res.first {
+            t.check(message.contains("too many captures"), message)
+        } else {
+            t.check(false, "257 captures raises too many captures")
+        }
+    }
 }

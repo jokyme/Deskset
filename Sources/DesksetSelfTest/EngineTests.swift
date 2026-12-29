@@ -5224,6 +5224,27 @@ private func runEngineCompatTests(_ t: TestRunner) {
         t.equal(okApp.isSupportedAppVersion, true)
         t.equal(okApp.meters.count, 1)
 
+        for supportedVersion in ["5.0.1", "5.0.2", "5.0.3", "5000002", "5000003"] {
+            let (s, _) = try makeSkin(t, """
+            [Rainmeter]
+            AppVersion=\(supportedVersion)
+            [Meter]
+            Meter=String
+            Text=ok
+            """)
+            t.equal(s.isSupportedAppVersion, true, "AppVersion=\(supportedVersion) is supported")
+            t.equal(s.meters.count, 1)
+        }
+        let (futurePatch, _) = try makeSkin(t, """
+        [Rainmeter]
+        AppVersion=5.0.4
+        [Meter]
+        Meter=String
+        Text=future
+        """)
+        t.equal(futurePatch.isSupportedAppVersion, false, "future AppVersion=5.0.4 is rejected")
+        t.equal(futurePatch.meters.count, 0)
+
         // 2. activeScreen powers [$Display...] / [$SkinDpiFactor] regardless of AutoSelectScreen
         final class MultiScreenHost: FakeHost {
             var env = SkinEnvironment(

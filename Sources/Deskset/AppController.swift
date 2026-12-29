@@ -1616,6 +1616,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate {
         a.alertStyle = style
         a.messageText = title
         a.informativeText = text
+        AppTheme.apply(state.uiTheme, to: a.window)
         if let window = visibleManageWindow {
             a.beginSheetModal(for: window)
         } else {

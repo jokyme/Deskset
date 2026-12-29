@@ -366,7 +366,7 @@ WebParser、RecycleManager、MediaKey、NowPlaying、WiFiStatus）两种写法�
   路径；编码支持 UTF-8 / UTF-16 / UTF-32（可检测时带或不带 BOM），否则按 Mac 语言对应的 ANSI 代码页（见下一条）；
   缺少右方括号的 `[Name` 行也算节标题；包含限制为 30 层、500 个文件、每个文件 32 MB；`@Inherit` 按从左到右顺序合并父节，
   不覆盖当前节中已定义的键。`!WriteKeyValue`
-  会给首尾有空格的值加引号，把换行变成空格；并且按手册只写入 `#SKINSPATH#` 或 `#SETTINGSPATH#` 下的文件。
+  会保留换行为 `#CRLF#` 并给首尾有空格的值加引号；并且按手册只写入 `#SKINSPATH#` 或 `#SETTINGSPATH#` 下的文件。
 - **原因：** 手册没有描述这些边界情况；后备查找只在文件原本会缺失时才生效。
 - **对皮肤的影响：** 对有效的皮肤没有影响。
 - **状态：** 完全一致（外加宽松处理）
@@ -1516,7 +1516,7 @@ Mac 路径以及少数在 Mac 上没有意义的函数。详细说明：[`compat
   模式匹配递归）。
 - **Mac：** `debug.getfenv` / `setfenv` 只作用于 Lua 函数和线程；`debug.setlocal` 不会改动 C 函数或隐藏的循环变量；
   `loadstring` / `load` / `dofile` / `loadfile` / ScriptFile 只接受文本（“binary (precompiled) chunks are not
-  supported”）；字符串模式最多嵌套 200 层（“pattern too complex”），并受时间预算约束。
+  supported”）；字符串模式支持最多 256 个捕获、最多嵌套 600 层（“pattern too complex”），并受时间预算约束。
 - **原因：** 下载来的皮肤绝不能让 App 崩溃，也不能在其中运行原生代码。
 - **对皮肤的影响：** 对普通脚本没有影响；以预编译字节码形式发布的脚本无法运行。
 - **状态：** 部分支持
@@ -1608,9 +1608,10 @@ Mac 路径以及少数在 Mac 上没有意义的函数。详细说明：[`compat
 #### `SKIN:ReplaceVariables()`、`SKIN:ParseFormula()` 与 Rainmeter 5.0 `SKIN` 方法
 - **Windows：** ReplaceVariables 也会替换节变量；ParseFormula 需要带括号的公式，否则返回 nil；Rainmeter 5.0 新增
   `SKIN:SetOption(Section, Option, Value)`、`SKIN:SetOptionGroup(Group, Option, Value)`、`SKIN:SetVariable(Name, Value)`、
-  `SKIN:ReadTextFile(Path)` 和 `SKIN:WriteTextFile(Path, Content)`。
+  `SKIN:ReadTextFile(Path)` 和 `SKIN:WriteTextFile(Path, Content[, Encoding])`。
 - **Mac：** 相同；ParseFormula 还会先替换变量，并接受 measure 名称；无效输入返回 nil。`SKIN:ReadTextFile` 解码 UTF-8 / UTF-16 /
-  ANSI 文本文件，`SKIN:WriteTextFile` 在 `#SKINSPATH#` 或 `#SETTINGSPATH#` 范围内写入 UTF-8 文本文件。
+  ANSI 文本文件，`SKIN:WriteTextFile` 支持写入 UTF-8（默认）、`UTF-8-BOM`、`UTF-16`（带 BOM 的 UTF-16 LE）、`UTF-16BE`
+  或 `ANSI` 文本文件。Lua 脚本加载失败时会立即释放其 Lua 状态。
 - **原因：** 宽松处理与 5.0 手册。
 - **对皮肤的影响：** 无。
 - **状态：** 完全一致
@@ -2715,7 +2716,7 @@ Deskset 能安装的包比 Rainmeter 更多，因此老皮肤也能一步安装�
 - **Windows：** 手册记录了打包器的字段但没有写键名；头图必须是 400×60 的 `.bmp`；不满足最低 Rainmeter / Windows 版本的包会被
   安装器拒绝。
 - **Mac：** `[rmskin]` 的键为 Name、Author、Version、LoadType、Load、VariableFiles、MergeSkins（也接受 `Merge`）、
-  MinimumRainmeter、MinimumDeskset、MinimumWindows（UTF-8 / UTF-16 / ANSI）。`MinimumRainmeter` 高于 5.0 时（5.0 的任何修订号都算 5.0；
+  MinimumRainmeter、MinimumDeskset、MinimumWindows（UTF-8 / UTF-16 / ANSI）。`MinimumRainmeter` 高于 5.0.3 时（5.0.0–5.0.3 的任何修订号均视为兼容；
   老式安装包的 `MinRainmeterVer` 同样处理），或 `MinimumDeskset` 高于当前运行的 Deskset 版本时，安装确认里会显示一条警告，但仍然可以安装。`MinimumWindows` 被忽略。
   `RMSKIN.bmp` 只要是真正的位图且不超过 4096 像素就会显示（不要求精确尺寸）。
 - **原因：** Deskset 实现的是 Rainmeter 5.0 的皮肤功能，要求更新版本的包可能用到尚未实现的功能；直接拒绝又会挡住其实用不到

@@ -395,7 +395,7 @@ and from judgment calls where the manual is silent. Detailed notes: [`compat/eng
   encodings UTF-8 / UTF-16 / UTF-32 (with or without BOM where detectable), otherwise the ANSI code page of the Mac's
   language (next entry); an unterminated `[Name` line is a section header; include limits 30 levels, 500 files, 32 MB
   per file; `@Inherit` merges parent sections left-to-right without overriding keys already defined in the section.
-  `!WriteKeyValue` quotes values with leading / trailing spaces and turns line breaks into spaces; it only
+  `!WriteKeyValue` preserves line breaks as `#CRLF#` and quotes values with leading / trailing spaces; it only
   writes files under `#SKINSPATH#` or `#SETTINGSPATH#`, as documented.
 - **Why:** the manual does not describe these edge cases; the fallbacks only apply when a file would otherwise be
   missing.
@@ -1795,8 +1795,8 @@ paths and a few functions that have no Mac meaning. Details: [`compat/lua.md`](c
   in `loadstring`, unbounded pattern recursion).
 - **Mac:** `debug.getfenv` / `setfenv` only for Lua functions and threads; `debug.setlocal` does not touch C
   functions or hidden loop variables; `loadstring` / `load` / `dofile` / `loadfile` / ScriptFile accept text only
-  ("binary (precompiled) chunks are not supported"); string patterns are limited to 200 nested levels ("pattern too
-  complex") and obey the time budget.
+  ("binary (precompiled) chunks are not supported"); string patterns support up to 256 captures, are limited to 600
+  nested levels ("pattern too complex") and obey the time budget.
 - **Why:** a downloaded skin must never crash the app or run native code in it.
 - **Skin impact:** none for ordinary scripts; scripts shipped as precompiled bytecode do not run.
 - **Status:** partial
@@ -1895,10 +1895,11 @@ paths and a few functions that have no Mac meaning. Details: [`compat/lua.md`](c
 #### `SKIN:ReplaceVariables()`, `SKIN:ParseFormula()` and Rainmeter 5.0 `SKIN` methods
 - **Windows:** ReplaceVariables also replaces section variables; ParseFormula needs a parenthesized formula, returns
   nil otherwise; Rainmeter 5.0 adds `SKIN:SetOption(Section, Option, Value)`, `SKIN:SetOptionGroup(Group, Option, Value)`,
-  `SKIN:SetVariable(Name, Value)`, `SKIN:ReadTextFile(Path)` and `SKIN:WriteTextFile(Path, Content)`.
+  `SKIN:SetVariable(Name, Value)`, `SKIN:ReadTextFile(Path)` and `SKIN:WriteTextFile(Path, Content[, Encoding])`.
 - **Mac:** the same; ParseFormula also replaces variables first and accepts measure names; invalid input gives nil.
-  `SKIN:ReadTextFile` decodes UTF-8 / UTF-16 / ANSI text files and `SKIN:WriteTextFile` writes UTF-8 text files within
-  `#SKINSPATH#` or `#SETTINGSPATH#`.
+  `SKIN:ReadTextFile` decodes UTF-8 / UTF-16 / ANSI text files and `SKIN:WriteTextFile` writes UTF-8 (default),
+  `UTF-8-BOM`, `UTF-16` (UTF-16 LE with BOM), `UTF-16BE`, or `ANSI` text files. When a Lua script fails to load, its
+  Lua state is released immediately.
 - **Why:** leniency and 5.0 manual.
 - **Skin impact:** none.
 - **Status:** identical
@@ -3133,8 +3134,8 @@ Deskset installs more kinds of packages than Rainmeter does, so older skins can 
 - **Windows:** the manual documents the packager's fields but not the key names; the header must be a 400×60 `.bmp`;
   the installer refuses packages whose minimum Rainmeter / Windows version is not met.
 - **Mac:** `[rmskin]` keys Name, Author, Version, LoadType, Load, VariableFiles, MergeSkins (also `Merge`),
-  MinimumRainmeter, MinimumDeskset, MinimumWindows (UTF-8 / UTF-16 / ANSI). A `MinimumRainmeter` newer than 5.0 (any
-  revision of 5.0 counts as 5.0; legacy packages' `MinRainmeterVer` too) or a `MinimumDeskset` newer than the running
+  MinimumRainmeter, MinimumDeskset, MinimumWindows (UTF-8 / UTF-16 / ANSI). A `MinimumRainmeter` newer than 5.0.3 (any
+  revision of 5.0.0–5.0.3 counts as supported; legacy packages' `MinRainmeterVer` too) or a `MinimumDeskset` newer than the running
   Deskset release adds a warning to the install confirmation, but the package can still be installed. `MinimumWindows`
   is ignored. `RMSKIN.bmp` is shown when it is a real bitmap of at most 4096 px (exact size not required).
 - **Why:** Deskset implements Rainmeter 5.0's skin features, so a package asking for a newer release may use something

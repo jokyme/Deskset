@@ -44,8 +44,8 @@ public struct TextEditingDraw: Equatable, Sendable {
 
     public init(isFocused: Bool, caretVisible: Bool = true, caretOffset: Int, caretLine: Int? = nil,
                 selectionRange: Range<Int>,
-                scroll: SkinPoint = .init(), caretColor: RGBA = .white,
-                selectionColor: RGBA = .init(r: 0, g: 60, b: 107, a: 255),
+                scroll: SkinPoint = .init(), caretColor: RGBA = .black,
+                selectionColor: RGBA = .init(r: 0, g: 120, b: 215, a: 128),
                 focusBorderWidth: Double = 1, focusBorderColor: RGBA = .clear, multiline: Bool = false,
                 layoutText: String? = nil, layoutStyle: TextStyle? = nil) {
         self.isFocused = isFocused
