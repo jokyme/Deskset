@@ -38,8 +38,8 @@ public final class TextEditMeter: Meter {
     public private(set) var multiline = false
     public private(set) var submitOnEnter = true
     public private(set) var placeholderText = ""
-    public private(set) var caretColor: RGBA = .white
-    public private(set) var selectionColor = RGBA(r: 0, g: 60, b: 107, a: 255)
+    public private(set) var caretColor: RGBA = .black
+    public private(set) var selectionColor = RGBA(r: 0, g: 120, b: 215, a: 128)
     public private(set) var focusBorderWidth = 1.0
     public private(set) var focusBorderColor: RGBA = .clear
     public private(set) var maxLength = 0
@@ -165,8 +165,8 @@ public final class TextEditMeter: Meter {
         let pStyle = string("PlaceholderStringStyle").trimmingCharacters(in: .whitespaces)
         placeholderStringStyle = pStyle.isEmpty ? nil : pStyle
 
-        caretColor = color("CaretColor", .white)
-        selectionColor = color("SelectionColor", RGBA(r: 0, g: 60, b: 107, a: 255))
+        caretColor = color("CaretColor", s.color)
+        selectionColor = color("SelectionColor", RGBA(r: 0, g: 120, b: 215, a: 128))
         let fbw = double("FocusBorderWidth", 1)
         focusBorderWidth = fbw.isFinite ? max(0, fbw) : 1
         focusBorderColor = color("FocusBorderColor", .clear)
@@ -276,7 +276,12 @@ public final class TextEditMeter: Meter {
         rebuildDisplayedBoundaries()
         if isShowingPlaceholder {
             var pStyle = baseStyle
-            if let c = placeholderFontColor { pStyle.color = c }
+            if let c = placeholderFontColor {
+                pStyle.color = c
+            } else {
+                pStyle.color = RGBA(r: baseStyle.color.r, g: baseStyle.color.g, b: baseStyle.color.b,
+                                    a: (baseStyle.color.a * 0.4).rounded())
+            }
             if let f = placeholderFontFace { pStyle.fontFace = f }
             if let sz = placeholderFontSize { pStyle.fontSize = sz }
             if let st = placeholderStringStyle { applyStringStyle(st, to: &pStyle) }

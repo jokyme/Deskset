@@ -188,6 +188,7 @@ final class SkinInstallFlow {
     func chooseAndInstall() {
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
+        applyTheme(to: panel)
         panel.title = L("Install Skin")
         panel.message = L("Choose a skin package (.rmskin), a ZIP archive or a folder with skins to install.")
         panel.prompt = L("Install")
@@ -527,21 +528,32 @@ final class SkinInstallFlow {
             completion(Self.confirmForTesting?(summary, options) ?? true, options)
             return
         }
-        let alert = NSAlert()
-        alert.messageText = summary.title
-        alert.informativeText = summary.subtitle
-        alert.alertStyle = (summary.pluginWarning == nil && summary.warnings.isEmpty) ? .informational : .warning
-        alert.addButton(withTitle: L("Install"))
-        alert.addButton(withTitle: L("Cancel"))
         let controls = OptionControls(summary: summary)
-        alert.accessoryView = SkinInstallFlow.accessoryView(summary, headerImage: headerImage,
-                                                          optionControls: controls)
+        let alert = makeConfirmationAlert(summary, headerImage: headerImage, optionControls: controls)
         if let window = app.visibleManageWindow {
             alert.beginSheetModal(for: window) { completion($0 == .alertFirstButtonReturn, controls.options) }
         } else {
             NSApp.activate(ignoringOtherApps: true)
             completion(alert.runModal() == .alertFirstButtonReturn, controls.options)
         }
+    }
+
+    func makeConfirmationAlert(_ summary: InstallSummary, headerImage: NSImage?,
+                               optionControls: OptionControls) -> NSAlert {
+        let alert = NSAlert()
+        alert.messageText = summary.title
+        alert.informativeText = summary.subtitle
+        alert.alertStyle = (summary.pluginWarning == nil && summary.warnings.isEmpty) ? .informational : .warning
+        alert.addButton(withTitle: L("Install"))
+        alert.addButton(withTitle: L("Cancel"))
+        alert.accessoryView = SkinInstallFlow.accessoryView(summary, headerImage: headerImage,
+                                                          optionControls: optionControls)
+        applyTheme(to: alert.window)
+        return alert
+    }
+
+    func applyTheme(to window: NSWindow) {
+        AppTheme.apply(app.state.uiTheme, to: window)
     }
 
     /// The body of the confirmation: header image, skins, layouts, what loads afterwards, warnings.

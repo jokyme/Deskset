@@ -132,7 +132,7 @@ public struct RmskinManifest: Equatable {
     }
 
     /// The Rainmeter release whose skin features Deskset implements (all of its revisions).
-    public static let compatibleRainmeterVersion = "5.0.0"
+    public static let compatibleRainmeterVersion = "5.0.3"
 
     /// Installed Deskset version compared against `MinimumDeskset`: the app bundle's short version when running inside
     /// `Deskset.app`, else `DesksetCore.version`.

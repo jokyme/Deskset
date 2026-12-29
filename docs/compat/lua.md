@@ -57,14 +57,14 @@ content; before, those areas stayed empty.
   missing local. `loadstring`, `load`, `dofile`, `loadfile`, ScriptFile and `!CommandMeasure` load text chunks only;
   a chunk starting with the bytecode signature (ESC `Lua`) gives "binary (precompiled) chunks are not supported"
   (`loadstring` / `load` return nil and that message, as for any load error). `string.find`, `string.match`,
-  `string.gmatch`, `string.gsub` (and the old alias `string.gfind`) are Lua 5.1.5's own code with two additions: a
-  recursion limit of 200 pattern levels ("pattern too complex", the limit Lua 5.2 and later have) and the time /
+  `string.gmatch`, `string.gsub` (and the old alias `string.gfind`) are Lua 5.1.5's own code with three additions: up
+  to 256 captures per pattern, a recursion limit of 600 pattern levels ("pattern too complex") and the time /
   instruction budget of the running call (see "Runaway scripts and memory"). Their results are otherwise identical
   (checked against stock Lua 5.1.5 on a set of 50 patterns).
 - Why: a skin downloaded from the internet must never crash the app (or run native code in it). Judgment call; none
   of the corpus scripts use these functions in the affected ways.
 - Skin impact: none for ordinary scripts. Scripts shipped as precompiled bytecode do not run (they would not survive
-  the text decoding of ScriptFile either). A pattern with more than about 200 nested items (`string.rep('a?', 300)`)
+  the text decoding of ScriptFile either). A pattern with more than about 600 nested items (`string.rep('a?', 1000)`)
   raises "pattern too complex" instead of crashing.
 - Status: partial
 
@@ -390,8 +390,10 @@ content; before, those areas stayed empty.
   `string.ucgsub`, `string.uclen`, `string.ucsub`, `string.uclower`, `string.ucupper`, `string.ucreverse`,
   `string.ucbyte`, `string.ucchar`), plus `SKIN:SetOption(Section, Option, Value)`,
   `SKIN:SetOptionGroup(Group, Option, Value)`, `SKIN:SetVariable(Name, Value)`, `SKIN:ReadTextFile(Path)`,
-  `SKIN:WriteTextFile(Path, Content)`, `Meter:SetOption(Option, Value)` and `Measure:SetOption(Option, Value)`.
+  `SKIN:WriteTextFile(Path, Content[, Encoding])`, `Meter:SetOption(Option, Value)` and
+  `Measure:SetOption(Option, Value)`. Since 5.0.2, failing to load a script releases its Lua state immediately.
 - Mac (Deskset): all supported; `string.uc*` enforces UTF-8 locale/Unicode semantics via Deskset's UTF-8 string helpers,
-  `SKIN:ReadTextFile` decodes UTF-8 / UTF-16 / ANSI files and `SKIN:WriteTextFile` writes UTF-8 files under `#SKINSPATH#`
-  or `#SETTINGSPATH#`.
+  `SKIN:ReadTextFile` decodes UTF-8 / UTF-16 / ANSI files, `SKIN:WriteTextFile` writes UTF-8 (default), `UTF-8-BOM`,
+  `UTF-16` (UTF-16 LE with BOM), `UTF-16BE` or `ANSI` files, and a script that fails to load or fails in its main
+  chunk immediately frees its Lua state.
 - Status: identical

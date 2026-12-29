@@ -316,9 +316,14 @@ package enum TextRenderer {
                                  target: DrawTarget.capture(ctx))
         }
         if editing.isFocused, editing.caretVisible {
+            var caret = input.geometry.caretRect(at: editing.caretOffset, preferredLine: editing.caretLine)
+                .cgRect.offsetBy(dx: dx, dy: dy)
+            // Keep a caret flush with the right edge inside the clipped content box.
+            if caret.minX <= box.maxX, caret.maxX > box.maxX {
+                caret.origin.x = max(box.maxX - caret.width, box.minX)
+            }
             ctx.setFillColor(editing.caretColor.cgColor)
-            ctx.fill(input.geometry.caretRect(at: editing.caretOffset, preferredLine: editing.caretLine)
-                .cgRect.offsetBy(dx: dx, dy: dy))
+            ctx.fill(caret)
         }
     }
 }

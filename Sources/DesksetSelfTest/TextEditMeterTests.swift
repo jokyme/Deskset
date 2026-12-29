@@ -678,4 +678,25 @@ func runTextEditMeterTests(_ t: TestRunner) {
         t.equal(clipSize.width, 80, "single-line ClipString=2 clamps width")
         t.equal(clipSize.height, 14, "single-line ClipString=2 keeps single-line height")
     }
+
+    t.suite("TextEdit: default CaretColor, dimmed PlaceholderFontColor, and translucent SelectionColor") {
+        let (_, m) = try editor("""
+        FontColor=200,100,50,200
+        PlaceholderText=Hint
+        """)
+        t.equal(m.caretColor, RGBA(r: 200, g: 100, b: 50, a: 200), "CaretColor defaults to FontColor")
+        t.equal(m.style.color, RGBA(r: 200, g: 100, b: 50, a: 80), "PlaceholderFontColor defaults to 40% FontColor alpha")
+        t.equal(m.selectionColor, RGBA(r: 0, g: 120, b: 215, a: 128), "SelectionColor defaults to translucent highlight")
+
+        let (_, explicit) = try editor("""
+        FontColor=200,100,50,200
+        CaretColor=10,20,30,255
+        PlaceholderText=Hint
+        PlaceholderFontColor=40,50,60,255
+        SelectionColor=70,80,90,150
+        """)
+        t.equal(explicit.caretColor, RGBA(r: 10, g: 20, b: 30, a: 255))
+        t.equal(explicit.style.color, RGBA(r: 40, g: 50, b: 60, a: 255))
+        t.equal(explicit.selectionColor, RGBA(r: 70, g: 80, b: 90, a: 150))
+    }
 }

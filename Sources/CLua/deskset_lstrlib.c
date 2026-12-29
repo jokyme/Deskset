@@ -30,7 +30,8 @@ void deskset_lua_check_budget(lua_State *L, unsigned long steps);
 /* Installs the functions below into the string table (called by deskset_lua.c before the prelude runs). */
 void deskset_lua_install_patterns(lua_State *L);
 
-#define DESKSET_MAX_MATCH_DEPTH 200
+#define DESKSET_MAX_MATCH_DEPTH 600
+#define DESKSET_MAXCAPTURES 256
 #define DESKSET_MATCH_CHECK_INTERVAL 4096
 
 #define uchar(c) ((unsigned char)(c))
@@ -49,7 +50,7 @@ typedef struct MatchState {
     struct {
         const char *init;
         ptrdiff_t len;
-    } capture[LUA_MAXCAPTURES];
+    } capture[DESKSET_MAXCAPTURES];
 } MatchState;
 
 #define L_ESC '%'
@@ -314,7 +315,7 @@ static const char *min_expand(MatchState *ms, const char *s, const char *p, cons
 static const char *start_capture(MatchState *ms, const char *s, const char *p, int what) {
     const char *res;
     int level = ms->level;
-    if (level >= LUA_MAXCAPTURES) luaL_error(ms->L, "too many captures");
+    if (level >= DESKSET_MAXCAPTURES) luaL_error(ms->L, "too many captures");
     ms->capture[level].init = s;
     ms->capture[level].len = what;
     ms->level = level + 1;

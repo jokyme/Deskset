@@ -140,10 +140,10 @@ Skins folder) and `.severalPackages([names])`.
 
 ### Minimum Rainmeter / Windows version
 - Windows (Rainmeter): the installer refuses a package whose minimum Rainmeter or Windows version is not met.
-- Mac (Deskset): a minimum Rainmeter version newer than 5.0 (`MinimumRainmeter`, or `MinRainmeterVer` of legacy
+- Mac (Deskset): a minimum Rainmeter version newer than 5.0.3 (`MinimumRainmeter`, or `MinRainmeterVer` of legacy
   packages) or a `MinimumDeskset` version newer than the running Deskset release (`RmskinManifest.requiresNewerDeskset`)
   adds a warning to the install confirmation; the package can still be installed. Rainmeter revisions are ignored, so
-  `5.0.0.5291` counts as 5.0 (`RmskinManifest.requiresNewerRainmeter`). The minimum Windows version is ignored.
+  `5.0.0.5291` through `5.0.3.5430` count as supported (`RmskinManifest.requiresNewerRainmeter`). The minimum Windows version is ignored.
 - Why: Deskset implements Rainmeter 5.0's skin features, so a newer requirement may mean a missing feature, but refusing
   the package would also block skins that do not need it. Windows versions mean nothing on macOS.
 - Skin impact: a package made for a newer Rainmeter installs after the warning; unsupported features degrade and are

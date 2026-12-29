@@ -36,8 +36,8 @@ in each script's state after the standard libraries are opened.
 - `deskset_lstrlib.c` — derived from the pattern-matching part of Lua 5.1.5's `lstrlib.c` (Copyright © 1994–2012
   Lua.org, PUC-Rio, MIT license, see COPYRIGHT). It is a separate, modified copy; `lstrlib.c` itself is compiled
   unchanged and its `string.find`, `string.match`, `string.gmatch` and `string.gsub` (and the `string.gfind` alias)
-  are replaced in each state by these. Changes: the matcher's recursion is limited to 200 levels ("pattern too
-  complex", the limit Lua 5.2 and later have) instead of overflowing the C stack, and every 4096 matcher steps it
+  are replaced in each state by these. Changes: the matcher's recursion is limited to 600 levels ("pattern too
+  complex") instead of overflowing the C stack, up to 256 pattern captures are supported, and every 4096 matcher steps it
   checks the running call's time / instruction budget (a backtracking pattern can otherwise run practically forever
   inside one C call, where the hooks cannot run). Results are otherwise identical to Lua 5.1.5.
 

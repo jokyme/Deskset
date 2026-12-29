@@ -431,6 +431,18 @@ enum TextEditInputSelfTests {
                 t.equal(value(c, \.scrollLineOffset), 1)
             }
 
+            t.suite("App: TextEdit input: selection drag suppresses LeftMouseUpAction, \(threading)") {
+                guard let (_, c) = try fixture(t, threading: threading, extra: "LeftMouseDownAction=[!SetVariable Down yes]\nLeftMouseUpAction=[!SetVariable Up yes]\n") else { return }
+                c.view.mouseDown(with: mouse(.leftMouseDown, c, x: 18, y: 15))
+                c.view.mouseDragged(with: mouse(.leftMouseDragged, c, x: 90, y: 15))
+                c.view.mouseUp(with: mouse(.leftMouseUp, c, x: 90, y: 15))
+                drain(t, c)
+                t.equal(c.runtime.exclusive { $0.variable("Down") }, "yes")
+                t.check(value(c, \.selectionRange)?.isEmpty == false, "selection drag selects text")
+                t.equal(c.runtime.exclusive { $0.variable("Up") }, "no",
+                        "releasing after a TextEdit selection drag must not run LeftMouseUpAction")
+            }
+
             t.suite("App: TextEdit input: bang focus and loss redraw an Update=-1 skin, \(threading)") {
                 guard let (_, c) = try fixture(t, threading: threading) else { return }
                 var focuses = 0

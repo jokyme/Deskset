@@ -558,6 +558,7 @@ final class SkinPackagerWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         let panel = NSOpenPanel()
+        AppTheme.apply(app.state.uiTheme, to: panel)
         panel.canChooseDirectories = [.skin, .layoutFolder, .output].contains(choice)
         panel.canChooseFiles = !panel.canChooseDirectories
         panel.allowsMultipleSelection = false
@@ -694,6 +695,7 @@ final class SkinPackagerWindowController: NSWindowController, NSWindowDelegate {
         alert.informativeText = text
         alert.addButton(withTitle: L("Show in Finder"))
         alert.addButton(withTitle: L("OK"))
+        AppTheme.apply(app.state.uiTheme, to: alert.window)
         alert.beginSheetModal(for: window) { [weak self] response in
             if response == .alertFirstButtonReturn { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             self?.window?.close()
@@ -707,6 +709,7 @@ final class SkinPackagerWindowController: NSWindowController, NSWindowDelegate {
         alert.messageText = L("“%@” already exists. Replace it?", url.lastPathComponent)
         alert.addButton(withTitle: L("Replace"))
         alert.addButton(withTitle: L("Cancel"))
+        AppTheme.apply(app.state.uiTheme, to: alert.window)
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -717,6 +720,7 @@ final class SkinPackagerWindowController: NSWindowController, NSWindowDelegate {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = text
+        AppTheme.apply(app.state.uiTheme, to: alert.window)
         alert.beginSheetModal(for: window)
     }
 

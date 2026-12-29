@@ -680,17 +680,18 @@ private func rmskinInspectTests(_ t: TestRunner) {
         t.equal(temporaryLeftovers(t, since: before), [], "no temp leftovers")
     }
 
-    t.suite("Rmskin: a package requiring a newer Rainmeter than 5.0 is installable with a warning") {
+    t.suite("Rmskin: a package requiring a newer Rainmeter than 5.0.3 is installable with a warning") {
         func requires(_ minimum: String) -> Bool {
             var m = RmskinManifest()
             m.minimumRainmeter = minimum
             return m.requiresNewerRainmeter
         }
-        for ok in ["", "  ", "4", "4.2.0.3111", "5", "5.0", "5.0.0", "5.0.0.5291", "5000000", "4.5 beta", "x"] {
-            t.check(!requires(ok), "\(ok) is met: every 5.0 revision counts")
+        for ok in ["", "  ", "4", "4.2.0.3111", "5", "5.0", "5.0.0", "5.0.0.5291", "5.0.1", "5.0.2",
+                   "5.0.3", "5.0.3.5430", "5000000", "5000002", "5000003", "4.5 beta", "x"] {
+            t.check(!requires(ok), "\(ok) is met: 5.0.0 through 5.0.3 revisions count")
         }
-        for newer in ["5.0.1", "5.1", "5.1.0.5000", "6", "5001000"] {
-            t.check(requires(newer), "\(newer) is newer than 5.0")
+        for newer in ["5.0.4", "5.1", "5.1.0.5000", "6", "5000004", "5001000"] {
+            t.check(requires(newer), "\(newer) is newer than 5.0.3")
         }
 
         let dir = t.temporaryDirectory("rmskin-minimum")

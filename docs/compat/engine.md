@@ -318,11 +318,9 @@ Contents: 1. Layout and window size · 2. Text and fonts · 3. Options, skin lan
   AppVolume, InputText, FrostedGlass, iTunes, WebNowPlaying, Chameleon, IsFullScreen, GetActiveTitle, SysColor) are
   registered by the app at startup, so users never see a note for them. Where DesksetCore runs without the app (the
   self-tests, tools), the note says `Plugin "NowPlaying" is provided by the Deskset app and is not available here`
-  instead of calling them Windows plugins (`Skin.appProvidedMeasures`); in the `Measure=` form only for the
-  documented measure types NowPlaying, MediaKey and WiFiStatus. A plugin name written as a measure type
-  (`Measure=AudioLevel`, `Measure=InputText`) is not a Rainmeter measure type and the app registers these only as
-  plugins: it is an invalid type in every context (a log line, no note), as on Windows. The app self-test checks that
-  `Skin.appProvidedMeasures` is exactly the set of names the app registers.
+  instead of calling them Windows plugins (`Skin.appProvidedMeasures`); the app registers those built-in 5.0 measures
+  (`NowPlaying`, `MediaKey`, `WiFiStatus`, `Audio`, `AudioLevel`, `InputText`, `iTunes`) for both `Measure=` and
+  `Plugin=`. The app self-test checks that `Skin.appProvidedMeasures` is exactly the set of names the app registers.
 - Transient notes: `Skin.removeIssue(_:)` takes a note back when it no longer applies (the app uses it for macOS
   permissions granted after the note was added, and RecycleManager for the Trash size once it can be read); a note
   removed and added again moves to the end of the list.
@@ -349,8 +347,8 @@ Contents: 1. Layout and window size · 2. Text and fonts · 3. Options, skin lan
   `@Include` before any section is ignored (with a warning); a missing include file is also looked for next to the
   including file and case-insensitively; encodings: UTF-32 / UTF-8 / UTF-16 byte-order marks, BOM-less UTF-16, UTF-8,
   otherwise the ANSI code page of the Mac's language (next entry); an unterminated `[Name` line is a section header;
-  include limits 30 levels, 500 files, 32 MB per file. `!WriteKeyValue` writes a value with leading or trailing spaces
-  in quotes (so it reads back unchanged) and turns line breaks in a value into spaces.
+  include limits 30 levels, 500 files, 32 MB per file. `!WriteKeyValue` preserves line breaks as `#CRLF#` and writes a
+  value with leading or trailing spaces in quotes (so it reads back unchanged).
 - Why: the manual does not describe these edge cases; the fallbacks only apply when a file would otherwise be missing.
 - Skin impact: none for valid skins.
 - Status: identical (+ leniencies)
@@ -1127,7 +1125,10 @@ Contents: 1. Layout and window size · 2. Text and fonts · 3. Options, skin lan
   The manual's example explicitly excludes changing `InitialText` with `!SetOption`.
 - Mac (Deskset): editing uses a separate caret and selection anchor. Command-A/C/X/V/Z supplies the Mac equivalents
   of select all, copy, cut, paste and undo. Shift extends selections with navigation or a click; dragging selects
-  text without moving the skin. Caret, selection and scrolling share the shaped text layout used for drawing.
+  text without moving the skin and suppresses `LeftMouseUpAction` on release. `CaretColor` defaults to `FontColor`,
+  `PlaceholderFontColor` defaults to `FontColor` at 40 % alpha, and `SelectionColor` defaults to a translucent blue
+  highlight; a caret flush with the right edge is kept visible inside the clipped content box. Caret, selection and
+  scrolling share the shaped text layout used for drawing.
   Fixed-size fields clip and scroll their contents; multiline scrolling also responds to ScrollByLine and
   ResetScroll. Focus decorations and blinking remain independent of the skin's update interval.
   ReadOnly blocks user text changes, including undo. Password blocks both copy and cut. Pasting applies the

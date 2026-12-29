@@ -72,6 +72,13 @@ enum UIThemeSelfTests {
                 let skinMenu = app.skinMenu(for: skin, includeCustomItems: false, discoverLibrary: false)
                 t.equal(skinMenu.appearance?.name, .darkAqua)
 
+                let installFlow = SkinInstallFlow(app: app)
+                let standaloneInstallWindow = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 180),
+                                                       styleMask: [.titled], backing: .buffered, defer: true)
+                installFlow.applyTheme(to: standaloneInstallWindow)
+                t.equal(standaloneInstallWindow.appearance?.name, .darkAqua,
+                        "standalone installer dialogs follow Dark UITheme")
+
                 t.check(NSApp.appearance === appAppearanceBefore,
                         "UITheme must not overwrite NSApp.appearance")
                 t.check(skin.window.appearance === skinAppearanceBefore,
@@ -85,6 +92,9 @@ enum UIThemeSelfTests {
                 t.equal(menuBarPanelWindow?.appearance?.name, .aqua)
                 t.equal(app.skinToolTips.panelForTheme?.appearance?.name, .aqua)
                 t.equal(DeskProInstantToolTip.shared.panelForTheme?.appearance?.name, .aqua)
+                installFlow.applyTheme(to: standaloneInstallWindow)
+                t.equal(standaloneInstallWindow.appearance?.name, .aqua,
+                        "standalone installer dialogs follow Light UITheme")
 
                 // Ordinary layout replacement preserves UITheme; empty INI leaves settings untouched.
                 let previous = LayoutState(skins: [:], order: [], rainmeterOptions: app.state.data.rainmeterOptions)
